@@ -104,6 +104,7 @@ std::string serialize(const PartitionedHypergraph& hypergraph,
         << " coarsening_two_hop_degree_threshold=" << context.coarsening.two_hop_degree_threshold
         << " coarsening_contraction_limit=" << context.coarsening.contraction_limit
         << " rating_function=" << context.coarsening.rating.rating_function
+        << " rating_edge_metadata_policy=" << context.coarsening.rating.edge_metadata_policy
         << " rating_heavy_node_penalty_policy=" << context.coarsening.rating.heavy_node_penalty_policy
         << " rating_acceptance_policy=" << context.coarsening.rating.acceptance_policy;
     oss << " initial_partitioning_mode=" << context.initial_partitioning.mode
