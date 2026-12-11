@@ -4,9 +4,7 @@
 #include <CLI/CLI.hpp>
 
 #include "mt-kahypar/partition/preprocessing/natural_cuts/voronoi.h"
-#include "mt-kahypar/io/hypergraph_io.h"
 #include "mt-kahypar/datastructures/static_graph.h"
-#include "mt-kahypar/datastructures/static_graph_factory.h"
 #include "mt-kahypar/io/hypergraph_factory.h"
 #include "mt-kahypar/parallel/thread_management.h"
 
@@ -34,7 +32,7 @@ int main(int argc, char* argv[]) {
     "-k,--regions",
     params.num_regions,
     "Number of Voronoi regions"
-  )->required();
+  )->required()->check(CLI::PositiveNumber);
   app.add_option(
     "-l,--lloyd-iterations",
     params.lloyd_iterations,
@@ -49,7 +47,7 @@ int main(int argc, char* argv[]) {
     "-t,--threads",
     num_threads,
     "Number of threads"
-  )->capture_default_str()->check(CLI::NonNegativeNumber);
+  )->capture_default_str()->check(CLI::PositiveNumber);
   CLI11_PARSE(app, argc, argv);
 
   parallel::initialize_tbb(num_threads);
