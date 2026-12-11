@@ -69,3 +69,13 @@ target_link_libraries(EvaluatePartition MtKaHyPar-BuildTools)
 
 add_mtkahypar_executable(VerifyPartition verify_partition.cc)
 target_link_libraries(VerifyPartition MtKaHyPar-BuildTools)
+
+add_mtkahypar_executable(
+    VoronoiRegionsGenerator 
+    voronoi_regions_generator.cc
+    ../mt-kahypar/partition/preprocessing/natural_cuts/voronoi.cpp
+)
+target_link_libraries(VoronoiRegionsGenerator MtKaHyPar-BuildTools)
+
+add_mtkahypar_executable(NaturalEdgesFromRegions natural_edges_from_regions.cc)
+target_link_libraries(NaturalEdgesFromRegions MtKaHyPar-BuildTools)
