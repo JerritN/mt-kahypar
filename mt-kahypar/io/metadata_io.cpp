@@ -83,15 +83,17 @@ void writeEdgeMetadataImpl(
     const ds::EdgeMetadataList& metadata,
     Writer writer) {
 
+  using Traits = ds::EdgeMetadataTraits<Writer::type>;
+
   std::ofstream file(filename);
   if (!file) {
     throw InvalidInputException("Could not open edge metadata file: " + filename);
   }
 
   for (const auto& entry : metadata.entries) {
-    if (ds::EdgeMetadataTraits<metadata.type>::isDefault(entry.value)) continue;
+    if (Traits::isDefault(entry.value)) continue;
     writer.writeValue(file, entry.value);
-    file << " " << (entry.u + 1) << " " << (entry.v + 1) << "\n";
+    file << (entry.u + 1) << " " << (entry.v + 1) << "\n";
   }
 
   file.close();
