@@ -13,6 +13,17 @@ union EdgeMetadataValue {
 
 static_assert(std::is_trivially_copyable_v<EdgeMetadataValue>);
 
+struct EdgeMetadataEntry {
+  HypernodeID u;
+  HypernodeID v;
+  EdgeMetadataValue value;
+};
+
+struct EdgeMetadataList {
+  EdgeMetadataType type = EdgeMetadataType::NONE;
+  vec<EdgeMetadataEntry> entries;
+};
+
 struct EdgeMetadataInput {
   EdgeMetadataType type = EdgeMetadataType::NONE;
 

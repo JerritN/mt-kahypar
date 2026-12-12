@@ -33,6 +33,7 @@
 #include "mt-kahypar/datastructures/fixed_vertex_support.h"
 #include "mt-kahypar/partition/conversion.h"
 #include "mt-kahypar/utils/exception.h"
+#include "mt-kahypar/datastructures/metadata/edge_metadata_factory.h"
 
 namespace mt_kahypar {
 namespace io {
@@ -302,20 +303,23 @@ void removeFixedVertices(mt_kahypar_hypergraph_t hypergraph) {
 }
 
 void addEdgeMetadataFromFile(mt_kahypar_hypergraph_t hypergraph,
-                            const std::string& filename,
-                            EdgeMetadataType type) {
+                             const std::string& filename,
+                             EdgeMetadataType type) {
   switch (hypergraph.type) {
     ENABLE_GRAPHS(case STATIC_GRAPH: {
         auto& graph = utils::cast<ds::StaticGraph>(hypergraph);
-        auto metadata = readEdgeMetadataForGraph(graph, filename, type);
-        graph.addEdgeMetadata(std::move(metadata));
+
+        auto entries = readEdgeMetadata(filename, type);
+        auto metadata = ds::EdgeMetadataFactory::construct(graph, entries);
+
+        graph.addEdgeMetadata(metadata);
         return;
       }
     )
 
     default:
       throw UnsupportedOperationException(
-        "Edge metadata is currently supported only for StaticGraph");
+          "Edge metadata is currently supported only for StaticGraph");
   }
 }
 
