@@ -42,7 +42,7 @@ class VoronoiRegionGenerator {
   void computeBoundaryDistances(PartitionID region, Queue& queue);
 
   template<class Explore>
-  void bfs(Queue& queue, Explore&& explore);
+  void bfs(Queue& queue, Explore&& explore) const;
 
   const ds::StaticGraph& _graph;
   const VoronoiParameters _params;
