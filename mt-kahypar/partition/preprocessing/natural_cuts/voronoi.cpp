@@ -4,6 +4,9 @@
 #include <numeric>
 #include <random>
 
+#include "mt-kahypar/parallel/stl/thread_locals.h"
+#include "mt-kahypar/partition/preprocessing/natural_cuts/region_membership.h"
+
 namespace mt_kahypar::natural_cuts {
 
 namespace {
@@ -24,15 +27,22 @@ class VoronoiRegionGenerator {
   ds::Clustering compute();
 
  private:
-  template<class Explore>
-  void bfs(Explore&& explore);
+  using Queue = vec<HypernodeID>;
+
+  // Voronoi assignment
   void selectRandomCenters();
-  void floodFillRegions();
   void assignVoronoiRegions();
+  void floodFillRegions();
   void coverUnassignedComponents();
-  void findRegionBoundaries();
-  void computeBoundaryDistances();
+
+  // Lloyd refinement
   bool moveCentersInward();
+  HypernodeID findRegionCenter(PartitionID region);
+  void findRegionBoundary(PartitionID region, Queue& queue);
+  void computeBoundaryDistances(PartitionID region, Queue& queue);
+
+  template<class Explore>
+  void bfs(Queue& queue, Explore&& explore);
 
   const ds::StaticGraph& _graph;
   const VoronoiParameters _params;
@@ -44,9 +54,10 @@ class VoronoiRegionGenerator {
   ds::Clustering _regions;
 
   // Reusable working memory
-  vec<HypernodeID> _queue;
+  vec<HypernodeID> _global_queue;
+  tls_enumerable_thread_specific<Queue> _local_queues;
+  RegionMembership _membership;
   vec<int32_t> _distance;
-  vec<int32_t> _best_distance;
 };
 
 ds::Clustering VoronoiRegionGenerator::compute() {
@@ -59,11 +70,8 @@ ds::Clustering VoronoiRegionGenerator::compute() {
   }
 
   _distance.resize(_n);
-  _best_distance.resize(_centers.size());
 
   for (size_t i = 0; i < _params.lloyd_iterations; ++i) {
-    findRegionBoundaries();
-    computeBoundaryDistances();
     if (!moveCentersInward()) break;
     assignVoronoiRegions();
   }
@@ -71,52 +79,38 @@ ds::Clustering VoronoiRegionGenerator::compute() {
   return std::move(_regions);
 }
 
-template<class Explore>
-void VoronoiRegionGenerator::bfs(Explore&& explore) {
-  for (size_t head = 0; head < _queue.size(); ++head) {
-    const HypernodeID u = _queue[head];
-
-    for (const HyperedgeID e : _graph.incidentEdges(u)) {
-      const HypernodeID v = _graph.edgeTarget(e);
-
-      if (explore(u, v)) {
-        _queue.push_back(v);
-      }
-    }
-  }
-}
-
 void VoronoiRegionGenerator::selectRandomCenters() {
   std::mt19937_64 rng(_params.seed);
 
-  _queue.resize(_n);
-  std::iota(_queue.begin(), _queue.end(), HypernodeID(0));
-  std::shuffle(_queue.begin(), _queue.end(), rng);
+  _global_queue.resize(_n);
+  std::iota(_global_queue.begin(), _global_queue.end(), HypernodeID(0));
+  std::shuffle(_global_queue.begin(), _global_queue.end(), rng);
 
-  _centers.assign(_queue.begin(), _queue.begin() + _params.num_regions);
-}
-
-void VoronoiRegionGenerator::floodFillRegions() {
-  ASSERT(!_queue.empty(), "Queue must not be empty when calling floodFillRegions()");
-  bfs([&](HypernodeID u, HypernodeID v) {
-    if (_regions[v] != kInvalidPartition) return false;
-    _regions[v] = _regions[u];
-    return true;
-  });
+  _centers.assign(_global_queue.begin(), _global_queue.begin() + _params.num_regions);
 }
 
 void VoronoiRegionGenerator::assignVoronoiRegions() {
-  _queue.clear();
+  _global_queue.clear();
   std::fill(_regions.begin(), _regions.end(), kInvalidPartition);
 
   for (size_t i = 0; i < _centers.size(); ++i) {
     const HypernodeID center = _centers[i];
 
     _regions[center] = static_cast<PartitionID>(i);
-    _queue.push_back(center);
+    _global_queue.push_back(center);
   }
 
   floodFillRegions();
+}
+
+void VoronoiRegionGenerator::floodFillRegions() {
+  ASSERT(!_global_queue.empty(), "Queue must not be empty when calling floodFillRegions()");
+
+  bfs(_global_queue, [&](HypernodeID u, HypernodeID v) {
+    if (_regions[v] != kInvalidPartition) return false;
+    _regions[v] = _regions[u];
+    return true;
+  });
 }
 
 void VoronoiRegionGenerator::coverUnassignedComponents() {
@@ -126,56 +120,84 @@ void VoronoiRegionGenerator::coverUnassignedComponents() {
     _regions[u] = static_cast<PartitionID>(_centers.size());
     _centers.push_back(u);
 
-    _queue.clear();
-    _queue.push_back(u);
+    _global_queue.clear();
+    _global_queue.push_back(u);
 
     floodFillRegions();
   }
 }
 
-void VoronoiRegionGenerator::findRegionBoundaries() {
-  _queue.clear();
-  std::fill(_distance.begin(), _distance.end(), -1);
+bool VoronoiRegionGenerator::moveCentersInward() {
+  _membership.build(_regions, _centers.size());
 
-  for (const HypernodeID u : _graph.nodes()) {
+  tbb::parallel_for(size_t{0}, _centers.size(), [&](size_t r) {
+    _next_centers[r] = findRegionCenter(static_cast<PartitionID>(r));
+  });
+
+  _centers.swap(_next_centers);
+
+  return _centers != _next_centers;
+}
+
+HypernodeID VoronoiRegionGenerator::findRegionCenter(PartitionID region) {
+  auto& queue = _local_queues.local();
+  queue.clear();
+
+  _distance.assign(_n, -1);
+
+  findRegionBoundary(region, queue);
+  computeBoundaryDistances(region, queue);
+
+  HypernodeID center = _centers[region];
+  int32_t best_distance = -1;
+
+  for (const HypernodeID v : _membership.vertices(region)) {
+    if (_distance[v] > best_distance) {
+      best_distance = _distance[v];
+      center = v;
+    }
+  }
+
+  return center;
+}
+
+void VoronoiRegionGenerator::findRegionBoundary(PartitionID region, Queue& queue) {
+  for (const HypernodeID u : _membership.vertices(region)) {
     for (const HyperedgeID e : _graph.incidentEdges(u)) {
       const HypernodeID v = _graph.edgeTarget(e);
 
-      if (_regions[u] != _regions[v]) {
+      if (_regions[v] != region) {
         _distance[u] = 0;
-        _queue.push_back(u);
+        queue.push_back(u);
         break;
       }
     }
   }
 }
 
-void VoronoiRegionGenerator::computeBoundaryDistances() {
-  bfs([&](HypernodeID u, HypernodeID v) {
+void VoronoiRegionGenerator::computeBoundaryDistances(PartitionID region, Queue& queue) {
+  bfs(queue, [&](HypernodeID u, HypernodeID v) {
+    if (_regions[v] != region) return false;
     if (_distance[v] != -1) return false;
-    if (_regions[u] != _regions[v]) return false;
 
     _distance[v] = _distance[u] + 1;
     return true;
   });
 }
 
-bool VoronoiRegionGenerator::moveCentersInward() {
-  std::fill(_best_distance.begin(), _best_distance.end(), -1);
+template<class Explore>
+void VoronoiRegionGenerator::bfs(Queue& queue, Explore&& explore) {
+  for (size_t head = 0; head < queue.size(); ++head) {
+    const HypernodeID u = queue[head];
 
-  _next_centers = _centers;
+    for (const HyperedgeID e : _graph.incidentEdges(u)) {
+      const HypernodeID v = _graph.edgeTarget(e);
 
-  for (const HypernodeID v : _graph.nodes()) {
-    const PartitionID region = _regions[v];
-
-    if (_distance[v] > _best_distance[region]) {
-      _best_distance[region] = _distance[v];
-      _next_centers[region] = v;
+      if (explore(u, v)) {
+        queue.push_back(v);
+      }
     }
   }
-
-  _centers.swap(_next_centers);
-  return _centers != _next_centers;  
 }
 
 } // namespace
