@@ -1,13 +1,12 @@
 #pragma once
 
-#include <span>
+#include <cstdint>
+#include <cstddef>
 
 #include "mt-kahypar/parallel/stl/scalable_vector.h"
-#include "mt-kahypar/parallel/stl/thread_locals.h"
 #include "mt-kahypar/parallel/parallel_counting_sort.h"
 #include "mt-kahypar/parallel/thread_management.h"
 #include "mt-kahypar/datastructures/hypergraph_common.h"
-#include "mt-kahypar/datastructures/static_graph.h"
 #include "mt-kahypar/utils/range.h"
 
 namespace mt_kahypar::natural_cuts {
@@ -20,6 +19,9 @@ class RegionMembership {
     _vertices.resize(regions.size());
 
     auto get_region = [&](HypernodeID v) {
+      ASSERT(regions[v] >= 0);
+      ASSERT(static_cast<size_t>(regions[v]) < num_regions);
+
       return regions[v];
     };
 
@@ -32,7 +34,14 @@ class RegionMembership {
     );
   }
 
+  size_t numRegions() const {
+    return _offsets.empty() ? 0 : _offsets.size() - 1;
+  }
+
   IteratorRange<VertexIterator> vertices(const PartitionID region) const {
+    ASSERT(region >= 0);
+    ASSERT(static_cast<size_t>(region) + 1 < _offsets.size());
+
     return {
       _vertices.cbegin() + _offsets[region],
       _vertices.cbegin() + _offsets[region + 1]

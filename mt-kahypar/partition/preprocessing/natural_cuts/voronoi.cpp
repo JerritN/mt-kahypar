@@ -54,7 +54,7 @@ class VoronoiRegionGenerator {
   ds::Clustering _regions;
 
   // Reusable working memory
-  vec<HypernodeID> _global_queue;
+  Queue _global_queue;
   tls_enumerable_thread_specific<Queue> _local_queues;
   RegionMembership _membership;
   vec<int32_t> _distance;
@@ -70,6 +70,7 @@ ds::Clustering VoronoiRegionGenerator::compute() {
   }
 
   _distance.resize(_n);
+  _next_centers.resize(_centers.size());
 
   for (size_t i = 0; i < _params.lloyd_iterations; ++i) {
     if (!moveCentersInward()) break;
@@ -143,8 +144,6 @@ HypernodeID VoronoiRegionGenerator::findRegionCenter(PartitionID region) {
   auto& queue = _local_queues.local();
   queue.clear();
 
-  _distance.assign(_n, -1);
-
   findRegionBoundary(region, queue);
   computeBoundaryDistances(region, queue);
 
@@ -163,6 +162,9 @@ HypernodeID VoronoiRegionGenerator::findRegionCenter(PartitionID region) {
 
 void VoronoiRegionGenerator::findRegionBoundary(PartitionID region, Queue& queue) {
   for (const HypernodeID u : _membership.vertices(region)) {
+    _distance[u] = -1;
+
+
     for (const HyperedgeID e : _graph.incidentEdges(u)) {
       const HypernodeID v = _graph.edgeTarget(e);
 
@@ -186,7 +188,7 @@ void VoronoiRegionGenerator::computeBoundaryDistances(PartitionID region, Queue&
 }
 
 template<class Explore>
-void VoronoiRegionGenerator::bfs(Queue& queue, Explore&& explore) {
+void VoronoiRegionGenerator::bfs(Queue& queue, Explore&& explore) const {
   for (size_t head = 0; head < queue.size(); ++head) {
     const HypernodeID u = queue[head];
 
