@@ -4,6 +4,7 @@
 
 #include "mt-kahypar/parallel/stl/scalable_vector.h"
 #include "mt-kahypar/partition/context_enum_classes.h"
+#include "mt-kahypar/datastructures/hypergraph_common.h"
 
 namespace mt_kahypar::ds {
 

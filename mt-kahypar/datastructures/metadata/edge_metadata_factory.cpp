@@ -1,4 +1,9 @@
 
+#include <algorithm>
+#include <functional>
+#include <string>
+#include <unordered_map>
+
 #include "mt-kahypar/datastructures/metadata/edge_metadata_factory.h"
 #include "mt-kahypar/datastructures/metadata/edge_metadata_traits.h"
 #include "mt-kahypar/datastructures/static_graph.h"
@@ -132,5 +137,11 @@ EdgeMetadataList EdgeMetadataFactory::extract(
       throw InvalidInputException("Unsupported edge metadata type.");
   }
 }
+
+template EdgeMetadataInput EdgeMetadataFactory::construct<StaticGraph>(
+    const StaticGraph&, const EdgeMetadataList&);
+
+template EdgeMetadataList EdgeMetadataFactory::extract<StaticGraph>(
+    const StaticGraph&, const EdgeMetadataInput&);
 
 }  // namespace mt_kahypar::ds

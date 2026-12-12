@@ -77,5 +77,10 @@ add_mtkahypar_executable(
 )
 target_link_libraries(VoronoiRegionsGenerator MtKaHyPar-BuildTools)
 
-add_mtkahypar_executable(NaturalEdgesFromRegions natural_edges_from_regions.cc)
+add_mtkahypar_executable(
+    NaturalEdgesFromRegions
+    natural_edges_from_regions.cc
+    ../mt-kahypar/partition/preprocessing/natural_cuts/region_cut.cpp
+)
+
 target_link_libraries(NaturalEdgesFromRegions MtKaHyPar-BuildTools)

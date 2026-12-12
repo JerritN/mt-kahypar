@@ -75,6 +75,12 @@ int main(int argc, char* argv[]) {
       regions.data()
   );
 
+  for (const PartitionID region : regions) {
+    if (region < 0 || static_cast<size_t>(region) >= graph.initialNumNodes()) {
+      throw InvalidInputException("Invalid region ID");
+    }
+  }
+
   // Detect Natural Edges
   const auto metadata = natural_cuts::detectNaturalEdges(
       graph,

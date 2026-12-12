@@ -8,6 +8,7 @@
 #include <string_view>
 
 #include "mt-kahypar/datastructures/metadata/edge_metadata.h"
+#include "mt-kahypar/datastructures/metadata/edge_metadata_traits.h"
 #include "mt-kahypar/datastructures/hypergraph_common.h"
 #include "mt-kahypar/partition/context_enum_classes.h"
 #include "mt-kahypar/utils/exception.h"
@@ -23,9 +24,7 @@ struct NaturalEdgeIO {
     return ds::EdgeMetadataValue{.is_natural_edge = true};
   }
 
-  bool writeValue(std::ostream&, const ds::EdgeMetadataValue& value) const {
-    return value.is_natural_edge;
-  }
+  void writeValue(std::ostream&, const ds::EdgeMetadataValue&) const {}
 };
 
 template<class Parser>
@@ -90,9 +89,9 @@ void writeEdgeMetadataImpl(
   }
 
   for (const auto& entry : metadata.entries) {
-    if (writer.writeValue(file, entry.value)) {
-      file << entry.u + 1 << ' ' << entry.v + 1 << '\n';
-    }
+    if (ds::EdgeMetadataTraits<metadata.type>::isDefault(entry.value)) continue;
+    writer.writeValue(file, entry.value);
+    file << " " << (entry.u + 1) << " " << (entry.v + 1) << "\n";
   }
 
   file.close();
