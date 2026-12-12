@@ -16,9 +16,8 @@ class VoronoiRegionGenerator {
     _graph(graph),
     _params(params),
     _n(graph.initialNumNodes()),
-    _regions(graph.initialNumNodes(), kInvalidPartition) {
+    _regions(_n, kInvalidPartition) {
 
-    _queue.reserve(_n);
     _centers.reserve(params.num_regions);
   }
 
@@ -41,6 +40,7 @@ class VoronoiRegionGenerator {
 
   // Algorithm state
   vec<HypernodeID> _centers;
+  vec<HypernodeID> _next_centers;
   ds::Clustering _regions;
 
   // Reusable working memory
@@ -72,7 +72,7 @@ ds::Clustering VoronoiRegionGenerator::compute() {
 }
 
 template<class Explore>
-void bfs(Explore&& explore) {
+void VoronoiRegionGenerator::bfs(Explore&& explore) {
   for (size_t head = 0; head < _queue.size(); ++head) {
     const HypernodeID u = _queue[head];
 
@@ -88,8 +88,11 @@ void bfs(Explore&& explore) {
 
 void VoronoiRegionGenerator::selectRandomCenters() {
   std::mt19937_64 rng(_params.seed);
+
+  _queue.resize(_n);
   std::iota(_queue.begin(), _queue.end(), HypernodeID(0));
   std::shuffle(_queue.begin(), _queue.end(), rng);
+
   _centers.assign(_queue.begin(), _queue.begin() + _params.num_regions);
 }
 
@@ -160,19 +163,19 @@ void VoronoiRegionGenerator::computeBoundaryDistances() {
 bool VoronoiRegionGenerator::moveCentersInward() {
   std::fill(_best_distance.begin(), _best_distance.end(), -1);
 
-  bool moved = false;
+  _next_centers = _centers;
 
   for (const HypernodeID v : _graph.nodes()) {
     const PartitionID region = _regions[v];
 
     if (_distance[v] > _best_distance[region]) {
       _best_distance[region] = _distance[v];
-      _centers[region] = v;
-      moved = true;
+      _next_centers[region] = v;
     }
   }
 
-  return moved;
+  _centers.swap(_next_centers);
+  return _centers != _next_centers;  
 }
 
 } // namespace
