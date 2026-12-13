@@ -1,5 +1,6 @@
 
 #include <algorithm>
+#include <limits>
 #include <utility>
 
 #include "mt-kahypar/partition/preprocessing/natural_cuts/region_cut.h"
@@ -29,7 +30,7 @@ struct RegionCutContext {
 
 class RegionPairCutter {
  public:
-  RegionPairCutter(const RegionCutContext& context) :
+  explicit RegionPairCutter(const RegionCutContext& context) :
     _context(context),
     _local_id(context.graph.initialNumNodes(), kInvalidHypernode) { }
 
@@ -59,7 +60,7 @@ class RegionPairCutter {
   bool inRegionPair(const HypernodeID u) const;
 
   template<class Func>
-  void RegionPairCutter::forEachSubgraphEdge(Func&& func) const;
+  void forEachSubgraphEdge(Func&& func) const;
 
   template<class Accept>
   void bfsExpand(const size_t max_depth, Accept&& accept);
@@ -95,7 +96,8 @@ void RegionPairCutter::compute(const PartitionID a, const PartitionID b) {
 
   // Construct flow problem
   expandMargin();
-  buildFlowNetwork(assignLocalIDs());
+  const size_t num_nodes = assignLocalIDs();
+  buildFlowNetwork(num_nodes);
 
   // Solve flow problem
   _min_cut.compute(kSource, kSink);
@@ -259,8 +261,7 @@ vec<HypernodeWeight> computeRegionWeights(
     const ds::StaticGraph& graph,
     const ds::Clustering& regions,
     size_t num_regions) {
-  vec<HypernodeWeight> region_weights;
-  region_weights.assign(num_regions, 0);
+  vec<HypernodeWeight> region_weights(num_regions, 0);
 
   for (const HypernodeID u : graph.nodes()) {
     const PartitionID region = regions[u];
@@ -273,13 +274,13 @@ vec<HypernodeWeight> computeRegionWeights(
 }
 
 vec<RegionPair> findAdjacentRegions(
-    const ds::StaticGraph& _graph,
-    const ds::Clustering& _regions) {
+    const ds::StaticGraph& graph,
+    const ds::Clustering& regions) {
 
   vec<RegionPair> pairs;
-  for (const HyperedgeID e : _graph.edges()) {
-    const PartitionID a = _regions[_graph.edgeSource(e)];
-    const PartitionID b = _regions[_graph.edgeTarget(e)];
+  for (const HyperedgeID e : graph.edges()) {
+    const PartitionID a = regions[graph.edgeSource(e)];
+    const PartitionID b = regions[graph.edgeTarget(e)];
 
     if (a < b) {
       pairs.emplace_back(a, b);
