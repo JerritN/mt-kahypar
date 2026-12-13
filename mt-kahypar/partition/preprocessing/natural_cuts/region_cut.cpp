@@ -1,8 +1,11 @@
 
 #include <algorithm>
+#include <atomic>
 #include <limits>
 #include <utility>
 
+
+#include "mt-kahypar/parallel/stl/thread_locals.h"
 #include "mt-kahypar/partition/preprocessing/natural_cuts/region_cut.h"
 #include "mt-kahypar/partition/preprocessing/natural_cuts/region_membership.h"
 #include "mt-kahypar/partition/preprocessing/natural_cuts/local_min_cut.h"
@@ -323,15 +326,21 @@ ds::EdgeMetadataInput detectNaturalEdges(
     params
   };
 
-  RegionPairCutter cutter(context);
+  tls_enumerable_thread_specific<RegionPairCutter> cutters([&context] {
+    return RegionPairCutter(context);
+  });
 
-  for (const auto& [a, b] : pairs) {
+  tbb::parallel_for(size_t{0}, pairs.size(), [&](size_t i) {
+    auto& cutter = cutters.local();
+
+    const auto [a, b] = pairs[i];
     cutter.compute(a, b);
 
     for (const HyperedgeID e : cutter.cutEdges()) {
-      result.values[e].is_natural_edge = true;
+      std::atomic_ref<bool> flag(result.values[e].is_natural_edge);
+      flag.store(true, std::memory_order_relaxed);
     }
-  }
+  });
 
   return result;
 }
