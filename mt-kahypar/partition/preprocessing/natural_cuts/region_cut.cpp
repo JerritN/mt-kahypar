@@ -13,6 +13,7 @@ namespace {
 
 static constexpr HypernodeID kSource = 0;
 static constexpr HypernodeID kSink = 1;
+static constexpr HypernodeID kVisited = kInvalidHypernode - 1;
 
 struct RegionCutContext {
   const ds::StaticGraph& graph;
@@ -30,9 +31,7 @@ class RegionCutDetector {
       const RegionCutParameters& params) :
     _graph(graph),
     _regions(regions),
-    _params(params),
-    _cut_context{graph, regions, _membership, _region_weights, params} {
-  }
+    _params(params) { }
 
   ds::EdgeMetadataInput compute();
 
@@ -46,8 +45,6 @@ class RegionCutDetector {
   const ds::Clustering& _regions;
   const RegionCutParameters _params;
 
-  const RegionCutContext _cut_context;
-
   size_t _num_regions;
   RegionMembership _membership;
   vec<HypernodeWeight> _region_weights;
@@ -57,7 +54,7 @@ class RegionPairCutter {
  public:
   RegionPairCutter(const RegionCutContext& context) :
     _context(context),
-    _min_cut() { }
+    _local_id(context.graph.initialNumNodes(), kInvalidHypernode) { }
 
   void compute(PartitionID a, PartitionID b);
 
@@ -71,6 +68,7 @@ class RegionPairCutter {
   void findSharedBoundary();
   void traverseRegionPair();
   void selectTerminals();
+  void assignLocalIDs();
   void expandMargin();
   void buildFlowNetwork();
   void extractCutEdges();
@@ -110,8 +108,16 @@ ds::EdgeMetadataInput RegionCutDetector::compute() {
 
   const auto pairs = findAdjacentRegions();
 
+  const RegionCutContext context{
+    _graph,
+    _regions,
+    _membership,
+    _region_weights,
+    _params
+  };
+
   // Compute individual cuts
-  RegionPairCutter cutter(_cut_context);
+  RegionPairCutter cutter(context);
 
   for (const auto& [a, b] : pairs) {
     cutter.compute(a, b);
@@ -166,9 +172,17 @@ void RegionPairCutter::compute(const PartitionID a, const PartitionID b) {
   // Determine terminals
   findSharedBoundary();
   traverseRegionPair();
+
+  if (_vertices.size() !=
+      _context.membership.regionSize(_a) +
+      _context.membership.regionSize(_b)) {
+    throw InvalidInputException("Region pair contains unreachable vertices.");
+  }
+
   selectTerminals();
 
   // Construct flow problem
+  assignLocalIDs();
   expandMargin();
   buildFlowNetwork();
 
@@ -180,36 +194,31 @@ void RegionPairCutter::compute(const PartitionID a, const PartitionID b) {
 }
 
 void RegionPairCutter::reset() {
+  for (const HypernodeID u : _vertices) {
+    _local_id[u] = kInvalidHypernode;
+  }
+
   _vertices.clear();
-  _local_id.assign(_context.graph.initialNumNodes(), kInvalidHypernode);
-  _num_local_nodes = 2; // Source and sink
+  _num_local_nodes = 2;
   _cut_edges.clear();
 }
 
 void RegionPairCutter::findSharedBoundary() {
-  for (const HypernodeID u : _context.membership.vertices(_a)) {
-    for (const HyperedgeID e : _context.graph.incidentEdges(u)) {
-      const HypernodeID v = _context.graph.edgeTarget(e);
-
-      if (_context.regions[v] == _b) {
-        _vertices.push_back(u);
-        _local_id[u] = _num_local_nodes++;
-        break;
+  auto collect = [&](PartitionID region, PartitionID other) {
+    for (const HypernodeID u : _context.membership.vertices(region)) {
+      for (const HyperedgeID e : _context.graph.incidentEdges(u)) {
+        const HypernodeID v = _context.graph.edgeTarget(e);
+        if (_context.regions[v] == other) {
+          _vertices.push_back(u);
+          _local_id[u] = kVisited;
+          break;
+        }
       }
     }
-  }
+  };
 
-  for (const HypernodeID u : _context.membership.vertices(_b)) {
-    for (const HyperedgeID e : _context.graph.incidentEdges(u)) {
-      const HypernodeID v = _context.graph.edgeTarget(e);
-
-      if (_context.regions[v] == _a) {
-        _vertices.push_back(u);
-        _local_id[u] = _num_local_nodes++;
-        break;
-      }
-    }
-  }
+  collect(_a, _b);
+  collect(_b, _a);
 }
 
 void RegionPairCutter::traverseRegionPair() {
@@ -223,7 +232,7 @@ void RegionPairCutter::traverseRegionPair() {
       if (_local_id[v] != kInvalidHypernode) continue;
 
       _vertices.push_back(v);
-      _local_id[v] = _num_local_nodes++;
+      _local_id[v] = kVisited;
     }
   }
 }
@@ -237,16 +246,28 @@ void RegionPairCutter::selectTerminals() {
   HypernodeWeight weight_a = 0;
   HypernodeWeight weight_b = 0;
 
-  for (size_t i = _vertices.size(); i > 0 && (weight_a < target_a || weight_b < target_b); --i) {
+  bool remaining_a = true;
+  bool remaining_b = true;
+  for (size_t i = _vertices.size(); i > 0 && (remaining_a || remaining_b); --i) {
     const HypernodeID u = _vertices[i - 1];
     const PartitionID region = _context.regions[u];
 
-    if (region == _a && weight_a < target_a) {
+    if (region == _a && remaining_a) {
       _local_id[u] = kSource;
       weight_a += _context.graph.nodeWeight(u);
-    } else if (region == _b && weight_b < target_b) {
+      remaining_a = weight_a < target_a;
+    } else if (region == _b && remaining_b) {
       _local_id[u] = kSink;
       weight_b += _context.graph.nodeWeight(u);
+      remaining_b = weight_b < target_b;
+    }
+  }
+}
+
+void RegionPairCutter::assignLocalIDs() {
+  for (const HypernodeID u : _vertices) {
+    if (_local_id[u] == kVisited) {
+      _local_id[u] = _num_local_nodes++;
     }
   }
 }
@@ -300,8 +321,7 @@ void RegionPairCutter::extractCutEdges() {
       if (_local_id[v] == kInvalidHypernode) continue;
       if (_min_cut.isSourceSide(_local_id[v])) continue;
 
-      const HyperedgeID id = _context.graph.uniqueEdgeID(e);
-      _cut_edges.push_back(e);
+      _cut_edges.push_back(_context.graph.uniqueEdgeID(e));
     }
   }
 }

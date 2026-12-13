@@ -38,6 +38,13 @@ class RegionMembership {
     return _offsets.empty() ? 0 : _offsets.size() - 1;
   }
 
+  size_t regionSize(const PartitionID region) const {
+    ASSERT(region >= 0);
+    ASSERT(static_cast<size_t>(region) + 1 < _offsets.size());
+
+    return _offsets[region + 1] - _offsets[region];
+  }
+
   IteratorRange<VertexIterator> vertices(const PartitionID region) const {
     ASSERT(region >= 0);
     ASSERT(static_cast<size_t>(region) + 1 < _offsets.size());
