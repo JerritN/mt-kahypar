@@ -1,11 +1,13 @@
 
+#include <algorithm>
+#include <utility>
+
 #include "mt-kahypar/partition/preprocessing/natural_cuts/region_cut.h"
 #include "mt-kahypar/partition/preprocessing/natural_cuts/region_membership.h"
 #include "mt-kahypar/partition/preprocessing/natural_cuts/local_min_cut.h"
 #include "mt-kahypar/partition/context_enum_classes.h"
 #include "mt-kahypar/datastructures/metadata/edge_metadata_traits.h"
 #include "mt-kahypar/datastructures/static_graph.h"
-#include "mt-kahypar/utils/range.h"
 
 namespace mt_kahypar::natural_cuts {
 
@@ -15,39 +17,14 @@ static constexpr HypernodeID kSource = 0;
 static constexpr HypernodeID kSink = 1;
 static constexpr HypernodeID kVisited = kInvalidHypernode - 1;
 
+using RegionPair = std::pair<PartitionID, PartitionID>;
+
 struct RegionCutContext {
   const ds::StaticGraph& graph;
   const ds::Clustering& regions;
   const RegionMembership& membership;
   const vec<HypernodeWeight>& region_weights;
   const RegionCutParameters& params;
-};
-
-class RegionCutDetector {
- public:
-  RegionCutDetector(
-      const ds::StaticGraph& graph,
-      const ds::Clustering& regions,
-      const RegionCutParameters& params) :
-    _graph(graph),
-    _regions(regions),
-    _params(params) { }
-
-  ds::EdgeMetadataInput compute();
-
- private:
-  using RegionPair = std::pair<PartitionID, PartitionID>;
-
-  void computeRegionWeights();
-  vec<RegionPair> findAdjacentRegions() const;
-
-  const ds::StaticGraph& _graph;
-  const ds::Clustering& _regions;
-  const RegionCutParameters _params;
-
-  size_t _num_regions;
-  RegionMembership _membership;
-  vec<HypernodeWeight> _region_weights;
 };
 
 class RegionPairCutter {
@@ -65,13 +42,27 @@ class RegionPairCutter {
  private:
   void reset();
 
+  // Subgraph construction
   void findSharedBoundary();
   void traverseRegionPair();
-  void selectTerminals();
-  void assignLocalIDs();
+  void selectTerminal(PartitionID region, HypernodeID terminal);
   void expandMargin();
-  void buildFlowNetwork();
+
+  // Flow computation
+  size_t assignLocalIDs();
+  void buildFlowNetwork(size_t num_local_nodes);
   void extractCutEdges();
+
+  // Traversal utilities
+  void discoverVertex(const HypernodeID u);
+  bool isDiscovered(const HypernodeID u) const;
+  bool inRegionPair(const HypernodeID u) const;
+
+  template<class Func>
+  void RegionPairCutter::forEachSubgraphEdge(Func&& func) const;
+
+  template<class Accept>
+  void bfsExpand(const size_t max_depth, Accept&& accept);
 
   const RegionCutContext& _context;
 
@@ -80,9 +71,8 @@ class RegionPairCutter {
   PartitionID _b;
 
   // Subgraph representation
-  vec<HypernodeID> _vertices;
+  vec<HypernodeID> _subgraph_vertices;
   vec<HypernodeID> _local_id;
-  size_t _num_local_nodes;
 
   // Flow computation
   LocalMinCut _min_cut;
@@ -90,78 +80,6 @@ class RegionPairCutter {
   // Result
   vec<HyperedgeID> _cut_edges;
 };
-
-ds::EdgeMetadataInput RegionCutDetector::compute() {
-  using Traits = ds::EdgeMetadataTraits<EdgeMetadataType::natural_edge>;
-
-  // Initialize result
-  ds::EdgeMetadataInput result;
-  result.type = EdgeMetadataType::natural_edge;
-  result.values.assign(_graph.maxUniqueID(), Traits::defaultValue());
-
-  if (_regions.empty()) return result;
-
-  // Prepare regions
-  _num_regions = *std::max_element(_regions.begin(), _regions.end()) + 1;
-  _membership.build(_regions, _num_regions);
-  computeRegionWeights();
-
-  const auto pairs = findAdjacentRegions();
-
-  const RegionCutContext context{
-    _graph,
-    _regions,
-    _membership,
-    _region_weights,
-    _params
-  };
-
-  // Compute individual cuts
-  RegionPairCutter cutter(context);
-
-  for (const auto& [a, b] : pairs) {
-    cutter.compute(a, b);
-
-    for (const HyperedgeID e : cutter.cutEdges()) {
-      result.values[e].is_natural_edge = true;
-    }
-  }
-
-  return result;
-}
-
-void RegionCutDetector::computeRegionWeights() {
-  _region_weights.assign(_num_regions, 0);
-
-  for (const HypernodeID u : _graph.nodes()) {
-    const PartitionID region = _regions[u];
-    ASSERT(region >= 0);
-    ASSERT(static_cast<size_t>(region) < _region_weights.size());
-
-    _region_weights[region] += _graph.nodeWeight(u);
-  }
-}
-
-vec<RegionCutDetector::RegionPair> RegionCutDetector::findAdjacentRegions() const {
-  vec<RegionPair> pairs;
-
-  for (const HyperedgeID e : _graph.edges()) {
-    HypernodeID u = _graph.edgeSource(e);
-    HypernodeID v = _graph.edgeTarget(e);
-
-    if (u >= v) continue;
-    if (_regions[u] == _regions[v]) continue;
-
-    PartitionID a = _regions[u];
-    PartitionID b = _regions[v];
-    pairs.emplace_back(std::min(a, b), std::max(a, b));
-  }
-
-  std::sort(pairs.begin(), pairs.end());
-  pairs.erase(std::unique(pairs.begin(), pairs.end()), pairs.end());
-
-  return pairs;
-}
 
 void RegionPairCutter::compute(const PartitionID a, const PartitionID b) {
   reset();
@@ -172,19 +90,12 @@ void RegionPairCutter::compute(const PartitionID a, const PartitionID b) {
   // Determine terminals
   findSharedBoundary();
   traverseRegionPair();
-
-  if (_vertices.size() !=
-      _context.membership.regionSize(_a) +
-      _context.membership.regionSize(_b)) {
-    throw InvalidInputException("Region pair contains unreachable vertices.");
-  }
-
-  selectTerminals();
+  selectTerminal(_a, kSource);
+  selectTerminal(_b, kSink);
 
   // Construct flow problem
-  assignLocalIDs();
   expandMargin();
-  buildFlowNetwork();
+  buildFlowNetwork(assignLocalIDs());
 
   // Solve flow problem
   _min_cut.compute(kSource, kSink);
@@ -194,12 +105,11 @@ void RegionPairCutter::compute(const PartitionID a, const PartitionID b) {
 }
 
 void RegionPairCutter::reset() {
-  for (const HypernodeID u : _vertices) {
+  for (const HypernodeID u : _subgraph_vertices) {
     _local_id[u] = kInvalidHypernode;
   }
 
-  _vertices.clear();
-  _num_local_nodes = 2;
+  _subgraph_vertices.clear();
   _cut_edges.clear();
 }
 
@@ -209,8 +119,7 @@ void RegionPairCutter::findSharedBoundary() {
       for (const HyperedgeID e : _context.graph.incidentEdges(u)) {
         const HypernodeID v = _context.graph.edgeTarget(e);
         if (_context.regions[v] == other) {
-          _vertices.push_back(u);
-          _local_id[u] = kVisited;
+          discoverVertex(u);
           break;
         }
       }
@@ -222,118 +131,208 @@ void RegionPairCutter::findSharedBoundary() {
 }
 
 void RegionPairCutter::traverseRegionPair() {
-  for (size_t head = 0; head < _vertices.size(); ++head) {
-    const HypernodeID u = _vertices[head];
+  bfsExpand(std::numeric_limits<size_t>::max(), [&](HypernodeID u) {
+      return inRegionPair(u);
+    });
 
-    for (const HyperedgeID e : _context.graph.incidentEdges(u)) {
-      const HypernodeID v = _context.graph.edgeTarget(e);
-
-      if (_context.regions[v] != _a && _context.regions[v] != _b) continue;
-      if (_local_id[v] != kInvalidHypernode) continue;
-
-      _vertices.push_back(v);
-      _local_id[v] = kVisited;
-    }
+  if (_subgraph_vertices.size() !=
+      _context.membership.regionSize(_a) +
+      _context.membership.regionSize(_b)) {
+    throw InvalidInputException("Region pair contains unreachable vertices.");
   }
 }
 
-void RegionPairCutter::selectTerminals() {
-  const HypernodeWeight target_a = static_cast<HypernodeWeight>(
-    _context.params.terminal_fraction * _context.region_weights[_a]);
-  const HypernodeWeight target_b = static_cast<HypernodeWeight>(
-    _context.params.terminal_fraction * _context.region_weights[_b]);
+void RegionPairCutter::selectTerminal(
+    const PartitionID region,
+    const HypernodeID terminal) {
 
-  HypernodeWeight weight_a = 0;
-  HypernodeWeight weight_b = 0;
+  const HypernodeWeight target =
+      static_cast<HypernodeWeight>(
+          _context.params.terminal_fraction *
+          _context.region_weights[region]);
 
-  bool remaining_a = true;
-  bool remaining_b = true;
-  for (size_t i = _vertices.size(); i > 0 && (remaining_a || remaining_b); --i) {
-    const HypernodeID u = _vertices[i - 1];
-    const PartitionID region = _context.regions[u];
+  HypernodeWeight weight = 0;
 
-    if (region == _a && remaining_a) {
-      _local_id[u] = kSource;
-      weight_a += _context.graph.nodeWeight(u);
-      remaining_a = weight_a < target_a;
-    } else if (region == _b && remaining_b) {
-      _local_id[u] = kSink;
-      weight_b += _context.graph.nodeWeight(u);
-      remaining_b = weight_b < target_b;
-    }
-  }
-}
+  for (auto it = _subgraph_vertices.rbegin(); it != _subgraph_vertices.rend(); ++it) {
+    const HypernodeID u = *it;
 
-void RegionPairCutter::assignLocalIDs() {
-  for (const HypernodeID u : _vertices) {
-    if (_local_id[u] == kVisited) {
-      _local_id[u] = _num_local_nodes++;
-    }
+    if (_context.regions[u] != region) continue;
+
+    _local_id[u] = terminal;
+    weight += _context.graph.nodeWeight(u);
+
+    if (weight >= target) break;
   }
 }
 
 void RegionPairCutter::expandMargin() {
-  size_t index = 0;
-  size_t end = _vertices.size();
+  bfsExpand(_context.params.margin, [](HypernodeID) {
+      return true;
+    });
+}
 
-  for (size_t depth = 0; depth < _context.params.margin; depth++) {
-    for (; index < end; ++index) {
-      const HypernodeID u = _vertices[index];
+size_t RegionPairCutter::assignLocalIDs() {
+  size_t num_local_nodes = 2; // Reserve 0 and 1 for source and sink
+  for (const HypernodeID u : _subgraph_vertices) {
+    if (_local_id[u] == kVisited) {
+      _local_id[u] = num_local_nodes++;
+    }
+  }
+  return num_local_nodes;
+}
+
+void RegionPairCutter::buildFlowNetwork(size_t num_nodes) {
+  _min_cut.reset(num_nodes);
+
+  forEachSubgraphEdge([&](HypernodeID u, HypernodeID v, HyperedgeID e) {
+    if (_local_id[u] == _local_id[v]) return;
+
+    _min_cut.addEdge(_local_id[u], _local_id[v], _context.graph.edgeWeight(e));
+  });
+}
+
+void RegionPairCutter::extractCutEdges() {
+  forEachSubgraphEdge([&](HypernodeID u, HypernodeID v, HyperedgeID e) {
+    const bool source_u = _min_cut.isSourceSide(_local_id[u]);
+    const bool source_v = _min_cut.isSourceSide(_local_id[v]);
+
+    if (source_u != source_v) {
+      _cut_edges.push_back(_context.graph.uniqueEdgeID(e));
+    }
+  });
+}
+
+void RegionPairCutter::discoverVertex(const HypernodeID u) {
+  ASSERT(_local_id[u] == kInvalidHypernode);
+  _subgraph_vertices.push_back(u);
+  _local_id[u] = kVisited;
+}
+
+bool RegionPairCutter::isDiscovered(const HypernodeID u) const {
+  return _local_id[u] != kInvalidHypernode;
+}
+
+bool RegionPairCutter::inRegionPair(const HypernodeID u) const {
+  const PartitionID region = _context.regions[u];
+  return region == _a || region == _b;
+}
+
+template<class Func>
+void RegionPairCutter::forEachSubgraphEdge(Func&& func) const {
+  for (const HypernodeID u : _subgraph_vertices) {
+    for (const HyperedgeID e : _context.graph.incidentEdges(u)) {
+      const HypernodeID v = _context.graph.edgeTarget(e);
+
+      if (u >= v) continue;
+      if (!isDiscovered(v)) continue;
+
+      func(u, v, e);
+    }
+  }
+}
+
+template<class Accept>
+void RegionPairCutter::bfsExpand(const size_t max_depth, Accept&& accept) {
+  size_t head = 0;
+
+  for (size_t depth = 0; depth < max_depth; ++depth) {
+    const size_t layer_end = _subgraph_vertices.size();
+
+    if (head == layer_end) break;
+
+    for (; head < layer_end; ++head) {
+      const HypernodeID u = _subgraph_vertices[head];
 
       for (const HyperedgeID e : _context.graph.incidentEdges(u)) {
         const HypernodeID v = _context.graph.edgeTarget(e);
 
-        if (_local_id[v] != kInvalidHypernode) continue;
+        if (isDiscovered(v)) continue;
+        if (!accept(v)) continue;
 
-        _vertices.push_back(v);
-        _local_id[v] = _num_local_nodes++;
+        discoverVertex(v);
       }
     }
-
-    end = _vertices.size();
-    if (index == end) break; // No new vertices added
   }
 }
 
-void RegionPairCutter::buildFlowNetwork() {
-  _min_cut.reset(_num_local_nodes);
+vec<HypernodeWeight> computeRegionWeights(
+    const ds::StaticGraph& graph,
+    const ds::Clustering& regions,
+    size_t num_regions) {
+  vec<HypernodeWeight> region_weights;
+  region_weights.assign(num_regions, 0);
 
-  for (const HypernodeID u : _vertices) {
-    for (const HyperedgeID e : _context.graph.incidentEdges(u)) {
-      const HypernodeID v = _context.graph.edgeTarget(e);
+  for (const HypernodeID u : graph.nodes()) {
+    const PartitionID region = regions[u];
+    ASSERT(region >= 0);
+    ASSERT(static_cast<size_t>(region) < region_weights.size());
 
-      if (v <= u) continue;
-      if (_local_id[v] == kInvalidHypernode) continue;
-      if (_local_id[u] == _local_id[v]) continue;
-
-      _min_cut.addEdge(_local_id[u], _local_id[v], _context.graph.edgeWeight(e));
-    }
+    region_weights[region] += graph.nodeWeight(u);
   }
+  return region_weights;
 }
 
-void RegionPairCutter::extractCutEdges() {
-  for (const HypernodeID u : _vertices) {
-    if (!_min_cut.isSourceSide(_local_id[u])) continue;
+vec<RegionPair> findAdjacentRegions(
+    const ds::StaticGraph& _graph,
+    const ds::Clustering& _regions) {
 
-    for (const HyperedgeID e : _context.graph.incidentEdges(u)) {
-      const HypernodeID v = _context.graph.edgeTarget(e);
+  vec<RegionPair> pairs;
+  for (const HyperedgeID e : _graph.edges()) {
+    const PartitionID a = _regions[_graph.edgeSource(e)];
+    const PartitionID b = _regions[_graph.edgeTarget(e)];
 
-      if (_local_id[v] == kInvalidHypernode) continue;
-      if (_min_cut.isSourceSide(_local_id[v])) continue;
-
-      _cut_edges.push_back(_context.graph.uniqueEdgeID(e));
+    if (a < b) {
+      pairs.emplace_back(a, b);
     }
   }
+
+  std::sort(pairs.begin(), pairs.end());
+  pairs.erase(std::unique(pairs.begin(), pairs.end()), pairs.end());
+
+  return pairs;
 }
 
 } // namespace
 
 ds::EdgeMetadataInput detectNaturalEdges(
     const ds::StaticGraph& graph,
-    const ds::Clustering& clustering,
+    const ds::Clustering& regions,
     const RegionCutParameters& params) {
-  RegionCutDetector detector(graph, clustering, params);
-  return detector.compute();
+  using Traits = ds::EdgeMetadataTraits<EdgeMetadataType::natural_edge>;
+
+  ds::EdgeMetadataInput result;
+  result.type = EdgeMetadataType::natural_edge;
+  result.values.assign(graph.maxUniqueID(), Traits::defaultValue());
+
+  if (regions.empty()) return result;
+
+  const size_t num_regions = *std::max_element(regions.begin(), regions.end()) + 1;
+
+  RegionMembership membership;
+  membership.build(regions, num_regions);
+
+  const auto region_weights = computeRegionWeights(graph, regions, num_regions);
+  const auto pairs = findAdjacentRegions(graph, regions);
+
+  const RegionCutContext context{
+    graph,
+    regions,
+    membership,
+    region_weights,
+    params
+  };
+
+  RegionPairCutter cutter(context);
+
+  for (const auto& [a, b] : pairs) {
+    cutter.compute(a, b);
+
+    for (const HyperedgeID e : cutter.cutEdges()) {
+      result.values[e].is_natural_edge = true;
+    }
+  }
+
+  return result;
 }
 
 }
