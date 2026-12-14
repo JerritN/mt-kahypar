@@ -4,6 +4,7 @@
 
 #include "mt-kahypar/parallel/stl/scalable_vector.h"
 #include "mt-kahypar/partition/context_enum_classes.h"
+#include "mt-kahypar/datastructures/hypergraph_common.h"
 
 namespace mt_kahypar::ds {
 
@@ -12,6 +13,17 @@ union EdgeMetadataValue {
 };
 
 static_assert(std::is_trivially_copyable_v<EdgeMetadataValue>);
+
+struct EdgeMetadataEntry {
+  HypernodeID u;
+  HypernodeID v;
+  EdgeMetadataValue value;
+};
+
+struct EdgeMetadataList {
+  EdgeMetadataType type = EdgeMetadataType::NONE;
+  vec<EdgeMetadataEntry> entries;
+};
 
 struct EdgeMetadataInput {
   EdgeMetadataType type = EdgeMetadataType::NONE;
