@@ -13,7 +13,7 @@ ds::Paths readPaths(const std::string& filename) {
     throw InvalidInputException("Could not open path file: " + filename);
   }
 
-  ds::Paths paths;
+  ds::PathsBuilder paths_builder;
 
   std::string line;
   size_t line_number = 0;
@@ -26,8 +26,6 @@ ds::Paths readPaths(const std::string& filename) {
       continue;
     }
 
-    ds::Path& path = paths.emplace_back();
-
     while (!(line_stream >> std::ws).eof()) {
       HypernodeID node;
 
@@ -38,19 +36,17 @@ ds::Paths readPaths(const std::string& filename) {
             "Invalid vertex ID at line " + std::to_string(line_number));
       }
 
-      path.push_back(node - 1);
+      paths_builder.appendVertex(node - 1);
     }
 
-    if (path.size() < 2) {
-      throw InvalidInputException("Invalid path at line " + std::to_string(line_number));
-    }
+    paths_builder.finishPath();
   }
 
   if (file.bad()) {
     throw InvalidInputException("Error while reading path file: " + filename);
   }
 
-  return paths;
+  return std::move(paths_builder).build();
 }
 
 void writePaths(
@@ -61,13 +57,16 @@ void writePaths(
     throw InvalidInputException("Could not open path file: " + filename);
   }
 
-  for (const ds::Path& path : paths) {
-    for (size_t i = 0; i < path.size(); ++i) {
-      if (i > 0) {
-        file << ' ';
-      }
-      file << path[i] + 1;
+  for (size_t i = 0; i < paths.size(); ++i) {
+    const auto path = paths[i];
+    auto it = path.begin();
+
+    file << (*it + 1);
+
+    while (++it != path.end()) {
+      file << ' ' << (*it + 1);
     }
+
     file << '\n';
   }
 

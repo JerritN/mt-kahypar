@@ -24,17 +24,17 @@ HyperedgeID nextEdge(
       : first;
 }
 
-ds::Path tracePath(
+void tracePath(
     const ds::StaticGraph& graph,
+    ds::PathsBuilder& paths_builder,
     const HypernodeID start,
     HyperedgeID edge,
     std::vector<uint8_t>& visited) {
-  ds::Path path;
-  path.push_back(start);
+  paths_builder.appendVertex(start);
 
   while (true) {
     const HypernodeID u = graph.edgeTarget(edge);
-    path.push_back(u);
+    paths_builder.appendVertex(u);
 
     if (graph.nodeDegree(u) != 2 || u == start) {
       break;
@@ -50,13 +50,13 @@ ds::Path tracePath(
     visited[start] = true;
   }
 
-  return path;
+  paths_builder.finishPath();
 }
 
 }
 
 ds::Paths detectDegreeTwoPaths(const ds::StaticGraph& graph) {
-  ds::Paths paths;
+  ds::PathsBuilder paths_builder;
 
   std::vector<uint8_t> visited(graph.initialNumNodes(), false);
 
@@ -67,12 +67,12 @@ ds::Paths detectDegreeTwoPaths(const ds::StaticGraph& graph) {
       const HypernodeID v = graph.edgeTarget(e);
 
       if (graph.nodeDegree(v) == 2 && !visited[v]) {
-        paths.emplace_back(tracePath(graph, u, e, visited));
+        tracePath(graph, paths_builder, u, e, visited);
       }
     }
   }
 
-  return paths;
+  return std::move(paths_builder).build();
 }
 
 }
