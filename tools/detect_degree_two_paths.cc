@@ -1,5 +1,4 @@
 
-#include <fstream>
 #include <string>
 #include <CLI/CLI.hpp>
 
@@ -24,9 +23,9 @@ int main(int argc, char* argv[]) {
     "Graph filename"
   )->required()->check(CLI::ExistingFile);
   app.add_option(
-    "-p,--paths-file",
-    paths_filename,
-    "Paths Filename"
+      "-p,--paths-file",
+      paths_filename,
+      "Output filename for degree-two paths"
   )->required();
   app.add_option(
     "-t,--threads",
@@ -38,7 +37,7 @@ int main(int argc, char* argv[]) {
   parallel::initialize_tbb(num_threads);
 
   // Read Graph
-  ds::StaticGraph graph = io::readInputFile<ds::StaticGraph>(
+  const ds::StaticGraph graph = io::readInputFile<ds::StaticGraph>(
       graph_filename,
       FileFormat::Metis,
       true,   // stable_construction
@@ -47,7 +46,7 @@ int main(int argc, char* argv[]) {
   );
 
   // Detect Degree-Two Paths
-  ds::Paths paths = detectDegreeTwoPaths(graph);
+  const ds::Paths paths = detectDegreeTwoPaths(graph);
 
   // Write Paths
   io::writePaths(paths_filename, paths);

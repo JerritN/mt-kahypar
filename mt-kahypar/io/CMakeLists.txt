@@ -3,6 +3,7 @@ set(IOSources
         hypergraph_io.cpp
         hypergraph_factory.cpp
         metadata_io.cpp
+        path_io.cpp
         sql_plottools_serializer.cpp
         partitioning_output.cpp
         presets.cpp
@@ -14,6 +15,7 @@ set(ToolsIOSources
         hypergraph_io.cpp
         hypergraph_factory.cpp
         metadata_io.cpp
+        path_io.cpp
         partitioning_output.cpp)
 
 target_sources(MtKaHyPar-ToolsSources INTERFACE ${ToolsIOSources})
