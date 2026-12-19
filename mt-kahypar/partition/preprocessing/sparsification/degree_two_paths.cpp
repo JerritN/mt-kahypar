@@ -3,6 +3,7 @@
 #include <vector>
 
 #include "mt-kahypar/datastructures/hypergraph_common.h"
+#include "mt-kahypar/parallel/stl/scalable_vector.h"
 
 namespace mt_kahypar {
 
@@ -14,14 +15,11 @@ HyperedgeID nextEdge(
     const HyperedgeID incoming) {
   ASSERT(graph.nodeDegree(u) == 2);
 
-  auto it = graph.incidentEdges(u).begin();
+  const auto edges = graph.incidentEdges(u);
 
-  const HyperedgeID first = *it++;
-  const HyperedgeID second = *it;
-
-  return graph.uniqueEdgeID(first) == graph.uniqueEdgeID(incoming)
-      ? second
-      : first;
+  return graph.uniqueEdgeID(edges[0]) == graph.uniqueEdgeID(incoming)
+      ? edges[1]
+      : edges[0];
 }
 
 void tracePath(
@@ -29,7 +27,7 @@ void tracePath(
     ds::PathsBuilder& paths_builder,
     const HypernodeID start,
     HyperedgeID edge,
-    std::vector<uint8_t>& visited) {
+    vec<uint8_t>& visited) {
   paths_builder.appendVertex(start);
 
   while (true) {
@@ -58,7 +56,7 @@ void tracePath(
 ds::Paths detectDegreeTwoPaths(const ds::StaticGraph& graph) {
   ds::PathsBuilder paths_builder;
 
-  std::vector<uint8_t> visited(graph.initialNumNodes(), false);
+  vec<uint8_t> visited(graph.initialNumNodes(), false);
 
   for (const HypernodeID u : graph.nodes()) {
     if (graph.nodeDegree(u) == 2) continue;
@@ -69,6 +67,14 @@ ds::Paths detectDegreeTwoPaths(const ds::StaticGraph& graph) {
       if (graph.nodeDegree(v) == 2 && !visited[v]) {
         tracePath(graph, paths_builder, u, e, visited);
       }
+    }
+  }
+
+  for (const HypernodeID u : graph.nodes()) {
+    if (graph.nodeDegree(u) == 2 && !visited[u]) {
+      const HyperedgeID e = *graph.incidentEdges(u).begin();
+
+      tracePath(graph, paths_builder, u, e, visited);
     }
   }
 

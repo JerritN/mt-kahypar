@@ -45,12 +45,16 @@ class PathsBuilder {
  public:
   PathsBuilder() = default;
 
+  size_t currentPathSize() const {
+    return _vertices.size() - _offsets.back();
+  }
+
   void appendVertex(const HypernodeID u) {
     _vertices.push_back(u);
   }
 
   void finishPath() {
-    ASSERT(_vertices.size() >= _offsets.back() + 2);
+    ASSERT(currentPathSize() >= 2);
 
     _offsets.push_back(_vertices.size());
   }
@@ -70,7 +74,7 @@ class PathsBuilder {
 
  private:
   bool hasUnfinishedPath() const {
-    return _vertices.size() != _offsets.back();
+    return currentPathSize() != 0;
   }
 
   vec<HypernodeID> _vertices;

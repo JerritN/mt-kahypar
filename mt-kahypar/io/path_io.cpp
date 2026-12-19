@@ -39,6 +39,10 @@ ds::Paths readPaths(const std::string& filename) {
       paths_builder.appendVertex(node - 1);
     }
 
+    if (paths_builder.currentPathSize() < 2) {
+      throw InvalidInputException("Invalid path at line " + std::to_string(line_number));
+    }
+
     paths_builder.finishPath();
   }
 
@@ -59,12 +63,11 @@ void writePaths(
 
   for (size_t i = 0; i < paths.size(); ++i) {
     const auto path = paths[i];
-    auto it = path.begin();
 
-    file << (*it + 1);
+    file << (path[0] + 1);
 
-    while (++it != path.end()) {
-      file << ' ' << (*it + 1);
+    for (size_t j = 1; j < path.size(); ++j) {
+      file << ' ' << (path[j] + 1);
     }
 
     file << '\n';
