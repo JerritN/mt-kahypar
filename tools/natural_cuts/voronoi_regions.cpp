@@ -1,78 +1,80 @@
+#include "tools/natural_cuts/voronoi_regions.h"
 
 #include <fstream>
-#include <string>
-#include <CLI/CLI.hpp>
 
 #include "mt-kahypar/partition/preprocessing/natural_cuts/voronoi.h"
 #include "mt-kahypar/datastructures/static_graph.h"
 #include "mt-kahypar/io/hypergraph_factory.h"
 #include "mt-kahypar/parallel/thread_management.h"
 
-using namespace mt_kahypar;
+namespace mt_kahypar::tools {
 
-int main(int argc, char* argv[]) {
-  std::string graph_filename;
-  std::string partition_filename;
-  size_t num_threads = 1;
-  natural_cuts::VoronoiParameters params{};
+VoronoiRegionsCommand::VoronoiRegionsCommand(CLI::App& parent) {
+  auto* cmd = parent.add_subcommand(
+    "voronoi-regions",
+    "Generate a region partition using graph Voronoi cells."
+  );
 
-  CLI::App app;
-  app.set_help_flag("--help");
-  app.add_option(
-    "-h,--graph",
-    graph_filename,
-    "Graph filename"
+  cmd->add_option(
+    "-g,--graph",
+    _graph_filename,
+    "Graph file in METIS format"
   )->required()->check(CLI::ExistingFile);
-  app.add_option(
-    "-p,--partition-file",
-    partition_filename,
-    "Partition Filename"
+  cmd->add_option(
+    "-o,--output",
+    _output_filename,
+    "Output file containing the computed Voronoi regions"
   )->required();
-  app.add_option(
-    "-k,--regions",
-    params.num_regions,
+  cmd->add_option(
+    "-n,--num-regions",
+    _params.num_regions,
     "Number of Voronoi regions"
   )->required()->check(CLI::PositiveNumber);
-  app.add_option(
+  cmd->add_option(
     "-l,--lloyd-iterations",
-    params.lloyd_iterations,
+    _params.lloyd_iterations,
     "Number of Lloyd iterations"
   )->capture_default_str()->check(CLI::NonNegativeNumber);
-  app.add_option(
+  cmd->add_option(
     "-s,--seed",
-    params.seed,
+    _params.seed,
     "Random seed"
   )->capture_default_str();
-  app.add_option(
+  cmd->add_option(
     "-t,--threads",
-    num_threads,
-    "Number of threads"
+    _num_threads,
+    "Number of worker threads"
   )->capture_default_str()->check(CLI::PositiveNumber);
-  CLI11_PARSE(app, argc, argv);
 
-  parallel::initialize_tbb(num_threads);
+  cmd->callback([this]() {
+    execute();
+  });
+}
+
+void VoronoiRegionsCommand::execute() const {
+  parallel::initialize_tbb(_num_threads);
 
   // Read Graph
   ds::StaticGraph graph = io::readInputFile<ds::StaticGraph>(
-      graph_filename,
+      _graph_filename,
       FileFormat::Metis,
       true,   // stable_construction
       false,  // remove_single_pin_hes (irrelevant for METIS)
       true    // print_warnings
   );
 
-  if (static_cast<size_t>(params.num_regions) > graph.initialNumNodes()) {
+  if (static_cast<size_t>(_params.num_regions) > graph.initialNumNodes()) {
     throw InvalidInputException("Number of regions exceeds number of vertices");
   }
 
   // Compute Voronoi Regions
-  ds::Clustering regions = natural_cuts::computeVoronoiRegions(graph, params);
+  ds::Clustering regions = natural_cuts::computeVoronoiRegions(graph, _params);
   ALWAYS_ASSERT(regions.size() == graph.initialNumNodes());
 
   // Write partition to file
-  std::ofstream out_stream(partition_filename.c_str());
+  std::ofstream out_stream(_output_filename.c_str());
   if (!out_stream.is_open()) {
-    throw InvalidInputException("Could not open file for writing: " + partition_filename);
+    throw InvalidInputException("Could not open file for writing: " + _output_filename);
   }
 
   for (const PartitionID& part : regions) {
@@ -81,10 +83,10 @@ int main(int argc, char* argv[]) {
 
   out_stream.close();
   if (out_stream.fail()) {
-    throw InvalidInputException("Could not write partition to file: " + partition_filename);
+    throw InvalidInputException("Could not write partition to file: " + _output_filename);
   }
 
   parallel::terminate_tbb();
+}
 
-  return 0;
 }

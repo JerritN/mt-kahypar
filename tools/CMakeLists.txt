@@ -71,22 +71,15 @@ add_mtkahypar_executable(VerifyPartition verify_partition.cc)
 target_link_libraries(VerifyPartition MtKaHyPar-BuildTools)
 
 add_mtkahypar_executable(
-    VoronoiRegionsGenerator 
-    voronoi_regions_generator.cc
+    NaturalCuts
+    natural_cuts.cc
+
+    natural_cuts/voronoi_regions.cpp
+    natural_cuts/region_detection.cpp
+    natural_cuts/degree_two_paths.cpp
+
     ../mt-kahypar/partition/preprocessing/natural_cuts/voronoi.cpp
-)
-target_link_libraries(VoronoiRegionsGenerator MtKaHyPar-BuildTools)
-
-add_mtkahypar_executable(
-    NaturalEdgesFromRegions
-    natural_edges_from_regions.cc
     ../mt-kahypar/partition/preprocessing/natural_cuts/region_cut.cpp
-)
-target_link_libraries(NaturalEdgesFromRegions MtKaHyPar-BuildTools)
-
-add_mtkahypar_executable(
-    DetectDegreeTwoPaths
-    detect_degree_two_paths.cc
     ../mt-kahypar/partition/preprocessing/sparsification/degree_two_paths.cpp
 )
-target_link_libraries(DetectDegreeTwoPaths MtKaHyPar-BuildTools)
+target_link_libraries(NaturalCuts MtKaHyPar-BuildTools)

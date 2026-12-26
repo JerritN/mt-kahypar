@@ -1,7 +1,4 @@
-
-#include <fstream>
-#include <string>
-#include <CLI/CLI.hpp>
+#include "tools/natural_cuts/region_detection.h"
 
 #include "mt-kahypar/partition/context_enum_classes.h"
 #include "mt-kahypar/partition/preprocessing/natural_cuts/region_cut.h"
@@ -12,54 +9,61 @@
 #include "mt-kahypar/io/metadata_io.h"
 #include "mt-kahypar/parallel/thread_management.h"
 
-using namespace mt_kahypar;
+namespace mt_kahypar::tools {
 
-int main(int argc, char* argv[]) {
-  std::string graph_filename;
-  std::string partition_filename;
-  std::string natural_edges_filename;
-  size_t num_threads = 1;
-  natural_cuts::RegionCutParameters params{};
+RegionDetectionCommand::RegionDetectionCommand(CLI::App& parent) {
+  auto* cmd = parent.add_subcommand(
+    "region-cuts",
+    "Detect natural edges between adjacent regions."
+  );
 
-  CLI::App app;
-  app.set_help_flag("--help");
-  app.add_option(
-    "-h,--graph",
-    graph_filename,
-    "Graph filename"
+  cmd->add_option(
+      "-g,--graph",
+      _graph_filename,
+      "Input graph in METIS format"
   )->required()->check(CLI::ExistingFile);
-  app.add_option(
-    "-p,--partition-file",
-    partition_filename,
-    "Partition Filename"
+
+  cmd->add_option(
+      "-r,--regions",
+      _region_filename,
+      "Input regions in partition file format"
   )->required()->check(CLI::ExistingFile);
-  app.add_option(
-    "-n,--natural-edges",
-    natural_edges_filename,
-    "Natural edges filename"
+
+  cmd->add_option(
+      "-o,--output",
+      _output_filename,
+      "Output file containing edge metadata for natural cuts"
   )->required();
-  app.add_option(
-    "-f,--terminal-fraction",
-    params.terminal_fraction,
-    "Fraction of terminal nodes"
-  )->capture_default_str()->check(CLI::Range(0.0, 1.0));
-  app.add_option(
-    "-m,--margin",
-    params.margin,
-    "Margin for natural edges"
-  )->capture_default_str()->check(CLI::NonNegativeNumber);
-  app.add_option(
-    "-t,--threads",
-    num_threads,
-    "Number of threads"
-  )->capture_default_str()->check(CLI::PositiveNumber);
-  CLI11_PARSE(app, argc, argv);
 
-  parallel::initialize_tbb(num_threads);
+  cmd->add_option(
+      "-f,--terminal-fraction",
+      _params.terminal_fraction,
+      "Fraction of terminal nodes"
+  )->capture_default_str()->check(CLI::Range(0.0, 1.0));
+
+  cmd->add_option(
+      "-m,--margin",
+      _params.margin,
+      "Margin for natural cuts"
+  )->capture_default_str()->check(CLI::NonNegativeNumber);
+
+  cmd->add_option(
+      "-t,--threads",
+      _num_threads,
+      "Number of worker threads"
+  )->capture_default_str()->check(CLI::PositiveNumber);
+
+  cmd->callback([this]() {
+    execute();
+  });
+}
+
+void RegionDetectionCommand::execute() const {
+  parallel::initialize_tbb(_num_threads);
 
   // Read Graph
   ds::StaticGraph graph = io::readInputFile<ds::StaticGraph>(
-      graph_filename,
+      _graph_filename,
       FileFormat::Metis,
       true,   // stable_construction
       false,  // remove_single_pin_hes (irrelevant for METIS)
@@ -70,7 +74,7 @@ int main(int argc, char* argv[]) {
   ds::Clustering regions{};
   regions.resize(graph.initialNumNodes());
   io::readPartitionFile(
-      partition_filename,
+      _region_filename,
       graph.initialNumNodes(),
       regions.data()
   );
@@ -85,18 +89,18 @@ int main(int argc, char* argv[]) {
   const auto metadata = natural_cuts::detectNaturalEdges(
       graph,
       regions,
-      params
+      _params
   );
 
   // Write Natural Edges
   const auto entries = ds::EdgeMetadataFactory::extract(graph, metadata);
 
   io::writeEdgeMetadata(
-      natural_edges_filename,
+      _output_filename,
       entries
   );
 
   parallel::terminate_tbb();
+}
 
-  return 0;
 }
