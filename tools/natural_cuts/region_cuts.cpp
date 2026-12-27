@@ -6,7 +6,6 @@
 #include "mt-kahypar/partition/preprocessing/natural_cuts/region_cut.h"
 #include "mt-kahypar/datastructures/static_graph.h"
 #include "mt-kahypar/datastructures/metadata/edge_metadata_factory.h"
-#include "mt-kahypar/io/hypergraph_factory.h"
 #include "mt-kahypar/io/hypergraph_io.h"
 #include "mt-kahypar/io/metadata_io.h"
 
@@ -18,7 +17,7 @@ RegionCutsCommand::RegionCutsCommand(CLI::App& parent) {
     "Detect natural edges using minimum cuts between adjacent regions."
   );
 
-  _graph_input.register_options(*cmd);
+  _graph_input.registerOptions(*cmd);
   _thread_options.registerOptions(*cmd);
   _output_file.registerOptions(*cmd, 
       "Output file containing one pair of 1-based vertex IDs per natural edge"

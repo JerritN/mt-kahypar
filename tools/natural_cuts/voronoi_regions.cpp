@@ -6,7 +6,6 @@
 
 #include "mt-kahypar/partition/preprocessing/natural_cuts/voronoi.h"
 #include "mt-kahypar/datastructures/static_graph.h"
-#include "mt-kahypar/io/hypergraph_factory.h"
 
 namespace mt_kahypar::tools {
 
@@ -16,7 +15,7 @@ VoronoiRegionsCommand::VoronoiRegionsCommand(CLI::App& parent) {
       "Generate a region partition using graph Voronoi cells."
   );
 
-  _graph_input.register_options(*cmd);
+  _graph_input.registerOptions(*cmd);
   _thread_options.registerOptions(*cmd);
   _output_file.registerOptions(*cmd,
       "Output partition containing one 0-based region ID per vertex"

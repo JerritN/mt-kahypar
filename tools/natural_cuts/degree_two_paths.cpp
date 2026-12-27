@@ -13,7 +13,7 @@ DegreeTwoPathsCommand::DegreeTwoPathsCommand(CLI::App& parent) {
       "Detect maximal degree-two paths and isolated cycles."
   );
 
-  _graph_input.register_options(*cmd);
+  _graph_input.registerOptions(*cmd);
   _thread_options.registerOptions(*cmd);
   _output_file.registerOptions(*cmd, 
       "Output file containing one sequence of 1-based vertex IDs per path"

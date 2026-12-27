@@ -1,4 +1,7 @@
 #include <CLI/CLI.hpp>
+#include <cstdlib>
+#include <exception>
+#include <iostream>
 
 #include "tools/natural_cuts/degree_two_paths.h"
 #include "tools/natural_cuts/voronoi_regions.h"
@@ -15,7 +18,12 @@ int main(int argc, char* argv[]) {
   VoronoiRegionsCommand voronoi_regions(app);
   DegreeTwoPathsCommand degree_two_paths(app);
 
-  CLI11_PARSE(app, argc, argv);
+  try {
+    CLI11_PARSE(app, argc, argv);
+  } catch (const std::exception& e) {
+    std::cerr << "Error: " << e.what() << '\n';
+    return EXIT_FAILURE;
+  }
 
-  return 0;
+  return EXIT_SUCCESS;
 }

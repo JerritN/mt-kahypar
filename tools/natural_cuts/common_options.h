@@ -1,7 +1,7 @@
 #pragma once
 
 #include <string>
-#include <CLI/App.hpp>
+#include <CLI/CLI.hpp>
 
 #include "mt-kahypar/datastructures/static_graph.h"
 #include "mt-kahypar/io/hypergraph_factory.h"
@@ -11,7 +11,7 @@ namespace mt_kahypar::tools {
 struct GraphInput {
   std::string filename;
 
-  void register_options(CLI::App& cmd) {
+  void registerOptions(CLI::App& cmd) {
     cmd.add_option(
         "-g,--graph",
         filename,
@@ -23,9 +23,9 @@ struct GraphInput {
     return io::readInputFile<ds::StaticGraph>(
         filename,
         FileFormat::Metis,
-        true,
-        false,
-        true
+        true,   // stable_construction
+        false,  // remove_single_pin_hes
+        true    // print_warnings
     );
   }
 };
