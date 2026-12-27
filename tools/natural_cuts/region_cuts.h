@@ -3,21 +3,23 @@
 #include <string>
 #include <CLI/CLI.hpp>
 
+#include "tools/natural_cuts/common_options.h"
 #include "mt-kahypar/partition/preprocessing/natural_cuts/region_cut.h"
 
 namespace mt_kahypar::tools {
 
-class RegionDetectionCommand {
+class RegionCutsCommand {
  public:
-  explicit RegionDetectionCommand(CLI::App& parent);
+  explicit RegionCutsCommand(CLI::App& parent);
 
  private:
   void execute() const;
 
-  std::string _graph_filename;
-  std::string _region_filename;
-  std::string _output_filename;
-  size_t _num_threads = 1;
+  GraphInput _graph_input;
+  OutputFile _output_file;
+  ThreadOptions _thread_options;
+
+  std::string _regions_filename;
   natural_cuts::RegionCutParameters _params{};
 };
 

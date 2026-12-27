@@ -1,36 +1,23 @@
 #include "tools/natural_cuts/degree_two_paths.h"
+#include "tools/natural_cuts/thread_guard.h"
 
 #include "mt-kahypar/partition/preprocessing/sparsification/degree_two_paths.h"
 #include "mt-kahypar/datastructures/static_graph.h"
-#include "mt-kahypar/io/hypergraph_factory.h"
 #include "mt-kahypar/io/path_io.h"
-#include "mt-kahypar/parallel/thread_management.h"
 
 namespace mt_kahypar::tools {
 
 DegreeTwoPathsCommand::DegreeTwoPathsCommand(CLI::App& parent) {
   auto* cmd = parent.add_subcommand(
-    "degree-two-paths",
-    "Detect maximal paths with degree-two internal vertices."
+      "degree-two-paths",
+      "Detect maximal degree-two paths and isolated cycles."
   );
-  
-  cmd->add_option(
-      "-g,--graph",
-      _graph_filename,
-      "Input graph in METIS format"
-  )->required()->check(CLI::ExistingFile);
 
-  cmd->add_option(
-      "-o,--output",
-      _output_filename,
-      "Output file containing one vertex sequence per path"
-  )->required();
-
-  cmd->add_option(
-      "-t,--threads",
-      _num_threads,
-      "Number of worker threads"
-  )->capture_default_str()->check(CLI::PositiveNumber);
+  _graph_input.register_options(*cmd);
+  _thread_options.registerOptions(*cmd);
+  _output_file.registerOptions(*cmd, 
+      "Output file containing one sequence of 1-based vertex IDs per path"
+  );
 
   cmd->callback([this]() {
     execute();
@@ -38,21 +25,12 @@ DegreeTwoPathsCommand::DegreeTwoPathsCommand(CLI::App& parent) {
 }
 
 void DegreeTwoPathsCommand::execute() const {
-  parallel::initialize_tbb(_num_threads);
+  ThreadGuard guard(_thread_options.num_threads);
 
-  const ds::StaticGraph graph = io::readInputFile<ds::StaticGraph>(
-      _graph_filename,
-      FileFormat::Metis,
-      true,
-      false,
-      true
-  );
-
+  const ds::StaticGraph graph = _graph_input.read();
   const ds::Paths paths = detectDegreeTwoPaths(graph);
 
-  io::writePaths(_output_filename, paths);
-
-  parallel::terminate_tbb();
+  io::writePaths(_output_file.filename, paths);
 }
 
 }

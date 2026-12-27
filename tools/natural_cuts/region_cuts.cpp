@@ -1,4 +1,6 @@
-#include "tools/natural_cuts/region_detection.h"
+#include "tools/natural_cuts/region_cuts.h"
+
+#include "tools/natural_cuts/thread_guard.h"
 
 #include "mt-kahypar/partition/context_enum_classes.h"
 #include "mt-kahypar/partition/preprocessing/natural_cuts/region_cut.h"
@@ -7,74 +9,55 @@
 #include "mt-kahypar/io/hypergraph_factory.h"
 #include "mt-kahypar/io/hypergraph_io.h"
 #include "mt-kahypar/io/metadata_io.h"
-#include "mt-kahypar/parallel/thread_management.h"
 
 namespace mt_kahypar::tools {
 
-RegionDetectionCommand::RegionDetectionCommand(CLI::App& parent) {
+RegionCutsCommand::RegionCutsCommand(CLI::App& parent) {
   auto* cmd = parent.add_subcommand(
     "region-cuts",
-    "Detect natural edges between adjacent regions."
+    "Detect natural edges using minimum cuts between adjacent regions."
+  );
+
+  _graph_input.register_options(*cmd);
+  _thread_options.registerOptions(*cmd);
+  _output_file.registerOptions(*cmd, 
+      "Output file containing one pair of 1-based vertex IDs per natural edge"
   );
 
   cmd->add_option(
-      "-g,--graph",
-      _graph_filename,
-      "Input graph in METIS format"
-  )->required()->check(CLI::ExistingFile);
-
-  cmd->add_option(
       "-r,--regions",
-      _region_filename,
-      "Input regions in partition file format"
+      _regions_filename,
+      "Input partition containing one region ID per vertex"
   )->required()->check(CLI::ExistingFile);
-
-  cmd->add_option(
-      "-o,--output",
-      _output_filename,
-      "Output file containing edge metadata for natural cuts"
-  )->required();
 
   cmd->add_option(
       "-f,--terminal-fraction",
       _params.terminal_fraction,
-      "Fraction of terminal nodes"
+      "Target fraction of each region's vertex weight assigned to its terminal"
   )->capture_default_str()->check(CLI::Range(0.0, 1.0));
 
   cmd->add_option(
       "-m,--margin",
       _params.margin,
-      "Margin for natural cuts"
+      "Number of additional BFS layers around each region pair"
   )->capture_default_str()->check(CLI::NonNegativeNumber);
 
-  cmd->add_option(
-      "-t,--threads",
-      _num_threads,
-      "Number of worker threads"
-  )->capture_default_str()->check(CLI::PositiveNumber);
-
   cmd->callback([this]() {
-    execute();
+      execute();
   });
 }
 
-void RegionDetectionCommand::execute() const {
-  parallel::initialize_tbb(_num_threads);
+void RegionCutsCommand::execute() const {
+  ThreadGuard guard(_thread_options.num_threads);
 
   // Read Graph
-  ds::StaticGraph graph = io::readInputFile<ds::StaticGraph>(
-      _graph_filename,
-      FileFormat::Metis,
-      true,   // stable_construction
-      false,  // remove_single_pin_hes (irrelevant for METIS)
-      true    // print_warnings
-  );
+  const ds::StaticGraph graph = _graph_input.read();
 
   // Read Regions
   ds::Clustering regions{};
   regions.resize(graph.initialNumNodes());
   io::readPartitionFile(
-      _region_filename,
+      _regions_filename,
       graph.initialNumNodes(),
       regions.data()
   );
@@ -96,11 +79,9 @@ void RegionDetectionCommand::execute() const {
   const auto entries = ds::EdgeMetadataFactory::extract(graph, metadata);
 
   io::writeEdgeMetadata(
-      _output_filename,
+      _output_file.filename,
       entries
   );
-
-  parallel::terminate_tbb();
 }
 
 }

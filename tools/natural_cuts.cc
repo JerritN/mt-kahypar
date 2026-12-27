@@ -2,7 +2,7 @@
 
 #include "tools/natural_cuts/degree_two_paths.h"
 #include "tools/natural_cuts/voronoi_regions.h"
-#include "tools/natural_cuts/region_detection.h"
+#include "tools/natural_cuts/region_cuts.h"
 
 using namespace mt_kahypar::tools;
 
@@ -11,7 +11,7 @@ int main(int argc, char* argv[]) {
 
   app.require_subcommand(1, 1);
 
-  RegionDetectionCommand region_detection(app);
+  RegionCutsCommand region_cuts(app);
   VoronoiRegionsCommand voronoi_regions(app);
   DegreeTwoPathsCommand degree_two_paths(app);
 

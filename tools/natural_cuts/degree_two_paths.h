@@ -1,7 +1,8 @@
 #pragma once
 
-#include <string>
 #include <CLI/CLI.hpp>
+
+#include "tools/natural_cuts/common_options.h"
 
 namespace mt_kahypar::tools {
 
@@ -12,9 +13,9 @@ class DegreeTwoPathsCommand {
  private:
   void execute() const;
 
-  std::string _graph_filename;
-  std::string _output_filename;
-  size_t _num_threads = 1;
+  GraphInput _graph_input;
+  OutputFile _output_file;
+  ThreadOptions _thread_options;
 };
 
 }
