@@ -6,7 +6,8 @@
 
 namespace mt_kahypar::natural_cuts {
 
-void EdgeConsensusBuilder::add(const ds::EdgeMetadataList& member) {
+template<class Mapping>
+void EdgeConsensusBuilder::add(const ds::EdgeMetadataList& member, const Mapping& mapping) {
   if (member.type != EdgeMetadataType::natural_edge) {
     throw InvalidInputException("Expected natural edge metadata");
   }
@@ -16,7 +17,7 @@ void EdgeConsensusBuilder::add(const ds::EdgeMetadataList& member) {
   for (const auto& entry : member.entries) {
     if (!entry.value.is_natural_edge) continue;
 
-    auto& occurrence = _occurrences[entry.key()];
+    auto& occurrence = _occurrences[mapping(entry.key())];
 
     if (occurrence.last_member != _num_members) {
       ++occurrence.count;

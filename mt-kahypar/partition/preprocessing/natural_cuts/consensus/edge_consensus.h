@@ -55,7 +55,12 @@ class EdgeConsensusBuilder {
  public:
   EdgeConsensusBuilder() = default;
 
-  void add(const ds::EdgeMetadataList& member);
+  void add(const ds::EdgeMetadataList& member) {
+    add(member, std::identity{});
+  }
+
+  template<class Mapping>
+  void add(const ds::EdgeMetadataList& member, const Mapping& mapping);
 
   EdgeConsensus build() &&;
 
