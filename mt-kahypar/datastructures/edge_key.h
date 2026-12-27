@@ -1,5 +1,10 @@
 #pragma once
 
+#include <algorithm>
+#include <compare>
+#include <cstddef>
+#include <functional>
+
 #include "mt-kahypar/datastructures/hypergraph_common.h"
 #include "mt-kahypar/utils/hash.h"
 

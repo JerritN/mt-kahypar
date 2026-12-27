@@ -20,7 +20,7 @@ struct EdgeMetadataEntry {
   HypernodeID v;
   EdgeMetadataValue value;
 
-  EdgeKey key() const noexcept {
+  constexpr EdgeKey key() const noexcept {
     return EdgeKey(u, v);
   }
 };

@@ -13,8 +13,10 @@ class EdgeConsensus {
   using EdgeIterator = vec<ds::EdgeKey>::const_iterator;
   using EdgeView = IteratorRange<EdgeIterator>;
 
-  EdgeView select(const size_t minimum_occurrences) const {
-    ASSERT(minimum_occurrences <= _num_members);
+  EdgeView atLeast(const size_t minimum_occurrences) const {
+    if (minimum_occurrences > _num_members) {
+      return EdgeView(_edges.end(), _edges.end());
+    }
 
     return EdgeView(
         _edges.begin() + _occurrence_offsets[minimum_occurrences],
@@ -22,7 +24,9 @@ class EdgeConsensus {
   }
 
   EdgeView exactly(const size_t count) const {
-    ASSERT(count <= _num_members);
+    if (count > _num_members) {
+      return EdgeView(_edges.end(), _edges.end());
+    }
 
     return EdgeView(
         _edges.begin() + _occurrence_offsets[count],
@@ -40,10 +44,7 @@ class EdgeConsensus {
  private:
   friend class EdgeConsensusBuilder;
 
-  struct EdgeOccurrence {
-    ds::EdgeKey edge;
-    size_t count;
-  };
+  EdgeConsensus() = default;
 
   vec<size_t> _occurrence_offsets;
   vec<ds::EdgeKey> _edges;

@@ -80,6 +80,7 @@ add_mtkahypar_executable(
 
     ../mt-kahypar/partition/preprocessing/natural_cuts/voronoi.cpp
     ../mt-kahypar/partition/preprocessing/natural_cuts/region_cut.cpp
+    ../mt-kahypar/partition/preprocessing/natural_cuts/consensus/edge_consensus.cpp
     ../mt-kahypar/partition/preprocessing/sparsification/degree_two_paths.cpp
 )
 target_link_libraries(NaturalCuts MtKaHyPar-BuildTools)

@@ -23,7 +23,7 @@ EdgeLookup buildEdgeLookup(const Graph& graph) {
   for (const HyperedgeID& he : graph.edges()) {
     const HypernodeID u = graph.edgeSource(he);
     const HypernodeID v = graph.edgeTarget(he);
-    const EdgeKey key = EdgeKey(u, v);
+    const EdgeKey key(u, v);
     const HyperedgeID unique_edge_id = graph.uniqueEdgeID(he);
 
     const auto [it, inserted] = lookup.emplace(key, unique_edge_id);
