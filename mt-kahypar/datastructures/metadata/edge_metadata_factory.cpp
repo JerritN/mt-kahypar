@@ -4,6 +4,7 @@
 #include <string>
 #include <unordered_map>
 
+#include "mt-kahypar/datastructures/edge_key.h"
 #include "mt-kahypar/datastructures/metadata/edge_metadata_factory.h"
 #include "mt-kahypar/datastructures/metadata/edge_metadata_traits.h"
 #include "mt-kahypar/datastructures/static_graph.h"
@@ -12,31 +13,6 @@
 namespace mt_kahypar::ds {
 
 namespace{
-
-struct EdgeKey {
-  HypernodeID u;
-  HypernodeID v;
-
-  bool operator==(const EdgeKey& other) const noexcept {
-    return u == other.u && v == other.v;
-  }
-};
-
-inline EdgeKey makeEdgeKey(HypernodeID u, HypernodeID v) {
-  return {std::min(u, v), std::max(u, v)};
-}
-
-struct EdgeKeyHash {
-  size_t operator()(const EdgeKey& key) const noexcept {
-    const size_t h1 = std::hash<HypernodeID>{}(key.u);
-    const size_t h2 = std::hash<HypernodeID>{}(key.v);
-
-    // Combine endpoint hashes using the classic Boost hash_combine formula.
-    // https://www.boost.org/doc/libs/1_53_0/doc/html/hash/reference.html
-    return h1 ^ (h2 + size_t{0x9e3779b9U} + (h1 << 6) + (h1 >> 2));
-  }
-};
-
 using EdgeLookup = std::unordered_map<EdgeKey, HyperedgeID, EdgeKeyHash>;
 
 template<class Graph>
@@ -47,7 +23,7 @@ EdgeLookup buildEdgeLookup(const Graph& graph) {
   for (const HyperedgeID& he : graph.edges()) {
     const HypernodeID u = graph.edgeSource(he);
     const HypernodeID v = graph.edgeTarget(he);
-    const EdgeKey key = makeEdgeKey(u, v);
+    const EdgeKey key = EdgeKey(u, v);
     const HyperedgeID unique_edge_id = graph.uniqueEdgeID(he);
 
     const auto [it, inserted] = lookup.emplace(key, unique_edge_id);
@@ -72,8 +48,7 @@ EdgeMetadataInput constructImpl(
   const EdgeLookup lookup = buildEdgeLookup(graph);
 
   for (const auto& entry : metadata.entries) {
-    const EdgeKey key = makeEdgeKey(entry.u, entry.v);
-    const auto it = lookup.find(key);
+    const auto it = lookup.find(entry.key());
     if (it == lookup.end()) {
       throw InvalidInputException("Edge (" + std::to_string(entry.u + 1) + ", " + std::to_string(entry.v + 1) + ") not found in graph");
     }

@@ -1,0 +1,76 @@
+#pragma once
+
+#include <unordered_map>
+
+#include "mt-kahypar/datastructures/metadata/edge_metadata.h"
+#include "mt-kahypar/datastructures/edge_key.h"
+#include "mt-kahypar/utils/range.h"
+
+namespace mt_kahypar::natural_cuts {
+
+class EdgeConsensus {
+ public:
+  using EdgeIterator = vec<ds::EdgeKey>::const_iterator;
+  using EdgeView = IteratorRange<EdgeIterator>;
+
+  EdgeView select(const size_t minimum_occurrences) const {
+    ASSERT(minimum_occurrences <= _num_members);
+
+    return EdgeView(
+        _edges.begin() + _occurrence_offsets[minimum_occurrences],
+        _edges.end());
+  }
+
+  EdgeView exactly(const size_t count) const {
+    ASSERT(count <= _num_members);
+
+    return EdgeView(
+        _edges.begin() + _occurrence_offsets[count],
+        _edges.begin() + _occurrence_offsets[count + 1]);
+  }
+
+  size_t numMembers() const {
+    return _num_members;
+  }
+
+  size_t numDistinctEdges() const {
+    return _edges.size();
+  }
+
+ private:
+  friend class EdgeConsensusBuilder;
+
+  struct EdgeOccurrence {
+    ds::EdgeKey edge;
+    size_t count;
+  };
+
+  vec<size_t> _occurrence_offsets;
+  vec<ds::EdgeKey> _edges;
+  size_t _num_members;
+};
+
+class EdgeConsensusBuilder {
+ public:
+  EdgeConsensusBuilder() = default;
+
+  void add(const ds::EdgeMetadataList& member);
+
+  EdgeConsensus build() &&;
+
+ private:
+  struct Occurrence {
+    size_t count = 0;
+    size_t last_member = 0;
+  };
+
+  using OccurrenceMap = std::unordered_map<
+      ds::EdgeKey,
+      Occurrence,
+      ds::EdgeKeyHash>;
+
+  OccurrenceMap _occurrences;
+  size_t _num_members = 0;
+};
+
+}
