@@ -16,6 +16,9 @@ PathMapping::PathMapping(
     const auto path = paths[p];
 
     if (path.size() < 3) continue;
+
+    // A single edge removal cannot disconnect a cycle.
+    // Preserve its individual edges for consensus.
     if (path[0] == path[path.size() - 1]) continue;
 
     const PathID path_id = _representatives.size();
@@ -29,7 +32,11 @@ PathMapping::PathMapping(
         _vertex_to_path.resize(u + 1, kInvalidPath);
       }
 
-      ASSERT(_vertex_to_path[u] == kInvalidPath);
+      if (_vertex_to_path[u] != kInvalidPath) {
+        throw InvalidInputException(
+            "Vertex belongs to multiple degree-two paths");
+      }
+
       _vertex_to_path[u] = path_id;
     }
   }
@@ -56,6 +63,8 @@ ds::EdgeKey middleEdge(const ds::Paths::PathView& path) {
   const size_t left = (num_edges - 1) / 2;
   const size_t right = num_edges / 2;
 
+  // Break ties lexicographically to ensure independence
+  // from the traversal direction of the path.
   return std::min(
       ds::EdgeKey(path[left], path[left + 1]),
       ds::EdgeKey(path[right], path[right + 1]));

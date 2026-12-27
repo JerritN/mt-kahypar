@@ -1,6 +1,7 @@
 #pragma once
 
 #include <unordered_map>
+#include <functional>
 
 #include "mt-kahypar/datastructures/metadata/edge_metadata.h"
 #include "mt-kahypar/datastructures/edge_key.h"
@@ -60,7 +61,24 @@ class EdgeConsensusBuilder {
   }
 
   template<class Mapping>
-  void add(const ds::EdgeMetadataList& member, const Mapping& mapping);
+  void add(const ds::EdgeMetadataList& member, const Mapping& mapping) {
+    if (member.type != EdgeMetadataType::natural_edge) {
+      throw InvalidInputException("Expected natural edge metadata");
+    }
+
+    ++_num_members;
+
+    for (const auto& entry : member.entries) {
+      if (!entry.value.is_natural_edge) continue;
+
+      auto& occurrence = _occurrences[mapping(entry.key())];
+
+      if (occurrence.last_member != _num_members) {
+        ++occurrence.count;
+        occurrence.last_member = _num_members;
+      }
+    }
+  }
 
   EdgeConsensus build() &&;
 
