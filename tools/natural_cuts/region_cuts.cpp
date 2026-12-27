@@ -1,6 +1,6 @@
 #include "tools/natural_cuts/region_cuts.h"
 
-#include "tools/natural_cuts/thread_guard.h"
+#include "tools/natural_cuts/tbb_guard.h"
 
 #include "mt-kahypar/partition/context_enum_classes.h"
 #include "mt-kahypar/partition/preprocessing/natural_cuts/region_cut.h"
@@ -48,7 +48,7 @@ RegionCutsCommand::RegionCutsCommand(CLI::App& parent) {
 }
 
 void RegionCutsCommand::execute() const {
-  ThreadGuard guard(_thread_options.num_threads);
+  TBBGuard guard(_thread_options.num_threads);
 
   // Read Graph
   const ds::StaticGraph graph = _graph_input.read();

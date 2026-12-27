@@ -2,7 +2,7 @@
 
 #include <fstream>
 
-#include "tools/natural_cuts/thread_guard.h"
+#include "tools/natural_cuts/tbb_guard.h"
 
 #include "mt-kahypar/partition/preprocessing/natural_cuts/voronoi.h"
 #include "mt-kahypar/datastructures/static_graph.h"
@@ -46,7 +46,7 @@ VoronoiRegionsCommand::VoronoiRegionsCommand(CLI::App& parent) {
 }
 
 void VoronoiRegionsCommand::execute() const {
-  ThreadGuard guard(_thread_options.num_threads);
+  TBBGuard guard(_thread_options.num_threads);
 
   // Read Graph
   const ds::StaticGraph graph = _graph_input.read();

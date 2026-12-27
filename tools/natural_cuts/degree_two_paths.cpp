@@ -1,5 +1,5 @@
 #include "tools/natural_cuts/degree_two_paths.h"
-#include "tools/natural_cuts/thread_guard.h"
+#include "tools/natural_cuts/tbb_guard.h"
 
 #include "mt-kahypar/partition/preprocessing/sparsification/degree_two_paths.h"
 #include "mt-kahypar/datastructures/static_graph.h"
@@ -25,7 +25,7 @@ DegreeTwoPathsCommand::DegreeTwoPathsCommand(CLI::App& parent) {
 }
 
 void DegreeTwoPathsCommand::execute() const {
-  ThreadGuard guard(_thread_options.num_threads);
+  TBBGuard guard(_thread_options.num_threads);
 
   const ds::StaticGraph graph = _graph_input.read();
   const ds::Paths paths = detectDegreeTwoPaths(graph);
