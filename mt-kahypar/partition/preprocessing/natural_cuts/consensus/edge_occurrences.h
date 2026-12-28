@@ -9,52 +9,9 @@
 
 namespace mt_kahypar::natural_cuts {
 
-class EdgeConsensus {
+class EdgeOccurrenceCounter {
  public:
-  using EdgeIterator = vec<ds::EdgeKey>::const_iterator;
-  using EdgeView = IteratorRange<EdgeIterator>;
-
-  EdgeView atLeast(const size_t minimum_occurrences) const {
-    if (minimum_occurrences > _num_members) {
-      return EdgeView(_edges.end(), _edges.end());
-    }
-
-    return EdgeView(
-        _edges.begin() + _occurrence_offsets[minimum_occurrences],
-        _edges.end());
-  }
-
-  EdgeView exactly(const size_t count) const {
-    if (count > _num_members) {
-      return EdgeView(_edges.end(), _edges.end());
-    }
-
-    return EdgeView(
-        _edges.begin() + _occurrence_offsets[count],
-        _edges.begin() + _occurrence_offsets[count + 1]);
-  }
-
-  size_t numMembers() const {
-    return _num_members;
-  }
-
-  size_t numDistinctEdges() const {
-    return _edges.size();
-  }
-
- private:
-  friend class EdgeConsensusBuilder;
-
-  EdgeConsensus() = default;
-
-  vec<size_t> _occurrence_offsets;
-  vec<ds::EdgeKey> _edges;
-  size_t _num_members;
-};
-
-class EdgeConsensusBuilder {
- public:
-  EdgeConsensusBuilder() = default;
+  EdgeOccurrenceCounter() = default;
 
   void add(const ds::EdgeMetadataList& member) {
     add(member, std::identity{});
@@ -80,7 +37,7 @@ class EdgeConsensusBuilder {
     }
   }
 
-  EdgeConsensus build() &&;
+  ds::EdgeMetadataList build() &&;
 
  private:
   struct Occurrence {
