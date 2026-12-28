@@ -1,9 +1,7 @@
 #include "mt-kahypar/partition/preprocessing/natural_cuts/consensus/edge_occurrences.h"
 
-#include <numeric>
-
-#include "mt-kahypar/parallel/stl/scalable_vector.h"
-#include "mt-kahypar/utils/exception.h"
+#include <limits>
+#include <utility>
 
 namespace mt_kahypar::natural_cuts {
 
@@ -30,7 +28,7 @@ ds::EdgeMetadataList EdgeOccurrenceCounter::build() && {
     result.entries.push_back({
         .u = edge.u,
         .v = edge.v,
-        .value = {.occurrence_count = checkedCount(occurrence.count)}
+        .value = {.occurrence_count = static_cast<uint32_t>(occurrence.count)}
     });
   }
 

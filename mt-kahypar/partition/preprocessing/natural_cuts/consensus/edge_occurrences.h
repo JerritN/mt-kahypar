@@ -5,7 +5,7 @@
 
 #include "mt-kahypar/datastructures/metadata/edge_metadata.h"
 #include "mt-kahypar/datastructures/edge_key.h"
-#include "mt-kahypar/utils/range.h"
+#include "mt-kahypar/utils/exception.h"
 
 namespace mt_kahypar::natural_cuts {
 
