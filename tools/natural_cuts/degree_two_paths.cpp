@@ -7,21 +7,12 @@
 
 namespace mt_kahypar::tools {
 
-DegreeTwoPathsCommand::DegreeTwoPathsCommand(CLI::App& parent) {
-  auto* cmd = parent.add_subcommand(
-      "degree-two-paths",
-      "Detect maximal degree-two paths and isolated cycles."
-  );
-
-  _graph_input.registerOptions(*cmd);
-  _thread_options.registerOptions(*cmd);
-  _output_file.registerOptions(*cmd, 
+void DegreeTwoPathsCommand::registerOptions(CLI::App& cmd) {
+  _graph_input.registerOptions(cmd);
+  _thread_options.registerOptions(cmd);
+  _output_file.registerOptions(cmd, 
       "Output file containing one sequence of 1-based vertex IDs per path"
   );
-
-  cmd->callback([this]() {
-    execute();
-  });
 }
 
 void DegreeTwoPathsCommand::execute() const {

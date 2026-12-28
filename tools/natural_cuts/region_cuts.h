@@ -10,11 +10,14 @@ namespace mt_kahypar::tools {
 
 class RegionCutsCommand {
  public:
-  explicit RegionCutsCommand(CLI::App& parent);
+  static constexpr auto description =
+      "Detect natural edges using minimum cuts between adjacent regions.";
 
- private:
+  void registerOptions(CLI::App& cmd);
+
   void execute() const;
-
+  
+ private:
   GraphInput _graph_input;
   OutputFile _output_file;
   ThreadOptions _thread_options;

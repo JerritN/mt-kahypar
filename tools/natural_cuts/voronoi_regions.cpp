@@ -9,39 +9,30 @@
 
 namespace mt_kahypar::tools {
 
-VoronoiRegionsCommand::VoronoiRegionsCommand(CLI::App& parent) {
-  auto* cmd = parent.add_subcommand(
-      "voronoi-regions",
-      "Generate a region partition using graph Voronoi cells."
-  );
-
-  _graph_input.registerOptions(*cmd);
-  _thread_options.registerOptions(*cmd);
-  _output_file.registerOptions(*cmd,
+void VoronoiRegionsCommand::registerOptions(CLI::App& cmd) {
+  _graph_input.registerOptions(cmd);
+  _thread_options.registerOptions(cmd);
+  _output_file.registerOptions(cmd,
       "Output partition containing one 0-based region ID per vertex"
   );
 
-  cmd->add_option(
+  cmd.add_option(
       "-n,--num-regions",
       _params.num_regions,
       "Number of Voronoi regions to generate"
   )->required()->check(CLI::PositiveNumber);
 
-  cmd->add_option(
+  cmd.add_option(
       "-l,--lloyd-iterations",
       _params.lloyd_iterations,
       "Number of Lloyd iterations for refining region centers"
   )->capture_default_str()->check(CLI::NonNegativeNumber);
 
-  cmd->add_option(
+  cmd.add_option(
       "-s,--seed",
       _params.seed,
       "Seed for random number generation"
   )->capture_default_str();
-
-  cmd->callback([this]() {
-      execute();
-  });
 }
 
 void VoronoiRegionsCommand::execute() const {

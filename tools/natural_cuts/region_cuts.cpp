@@ -11,39 +11,30 @@
 
 namespace mt_kahypar::tools {
 
-RegionCutsCommand::RegionCutsCommand(CLI::App& parent) {
-  auto* cmd = parent.add_subcommand(
-    "region-cuts",
-    "Detect natural edges using minimum cuts between adjacent regions."
-  );
-
-  _graph_input.registerOptions(*cmd);
-  _thread_options.registerOptions(*cmd);
-  _output_file.registerOptions(*cmd, 
+void RegionCutsCommand::registerOptions(CLI::App& cmd) {
+  _graph_input.registerOptions(cmd);
+  _thread_options.registerOptions(cmd);
+  _output_file.registerOptions(cmd, 
       "Output file containing one pair of 1-based vertex IDs per natural edge"
   );
 
-  cmd->add_option(
+  cmd.add_option(
       "-r,--regions",
       _regions_filename,
       "Input partition containing one region ID per vertex"
   )->required()->check(CLI::ExistingFile);
 
-  cmd->add_option(
+  cmd.add_option(
       "-f,--terminal-fraction",
       _params.terminal_fraction,
       "Target fraction of each region's vertex weight assigned to its terminal"
   )->capture_default_str()->check(CLI::Range(0.0, 1.0));
 
-  cmd->add_option(
+  cmd.add_option(
       "-m,--margin",
       _params.margin,
       "Number of additional BFS layers around each region pair"
   )->capture_default_str()->check(CLI::NonNegativeNumber);
-
-  cmd->callback([this]() {
-      execute();
-  });
 }
 
 void RegionCutsCommand::execute() const {

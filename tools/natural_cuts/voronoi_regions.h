@@ -9,11 +9,14 @@ namespace mt_kahypar::tools {
 
 class VoronoiRegionsCommand {
  public:
-  explicit VoronoiRegionsCommand(CLI::App& parent);
+  static constexpr auto description =
+      "Generate a region partition using graph Voronoi cells.";
 
- private:
+  void registerOptions(CLI::App& cmd);
+
   void execute() const;
 
+ private:
   GraphInput _graph_input;
   OutputFile _output_file;
   ThreadOptions _thread_options;
