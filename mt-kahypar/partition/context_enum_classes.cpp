@@ -270,6 +270,7 @@ namespace mt_kahypar {
       switch (type) {
         case EdgeMetadataType::NONE: return os << "none";
         case EdgeMetadataType::natural_edge: return os << "natural_edge";
+        case EdgeMetadataType::edge_occurrence: return os << "edge_occurrence";
           // omit default case to trigger compiler warning for missing cases
       }
       return os << static_cast<uint8_t>(type);
@@ -525,6 +526,8 @@ namespace mt_kahypar {
   EdgeMetadataType edgeMetadataTypeFromString(const std::string& type) {
       if (type == "natural_edge") {
         return EdgeMetadataType::natural_edge;
+      } else if (type == "edge_occurrence") {
+        return EdgeMetadataType::edge_occurrence;
       }
       throw InvalidParameterException("Illegal option: " + type);
       return EdgeMetadataType::NONE;

@@ -11,6 +11,7 @@ namespace mt_kahypar::ds {
 
 union EdgeMetadataValue {
     bool is_natural_edge;
+    uint32_t occurrence_count;
 };
 
 static_assert(std::is_trivially_copyable_v<EdgeMetadataValue>);
@@ -25,8 +26,13 @@ struct EdgeMetadataEntry {
   }
 };
 
+struct EdgeMetadataInfo {
+  std::optional<uint32_t> observations;
+};
+
 struct EdgeMetadataList {
   EdgeMetadataType type = EdgeMetadataType::NONE;
+  EdgeMetadataInfo info = {};
   vec<EdgeMetadataEntry> entries;
 };
 

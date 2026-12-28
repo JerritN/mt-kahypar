@@ -178,7 +178,8 @@ enum class SteinerTreeFlowValuePolicy : uint8_t {
 
 enum class EdgeMetadataType : uint8_t {
   NONE,
-  natural_edge
+  natural_edge,
+  edge_occurrence,
 };
 
 enum class EdgeMetadataRatingPolicy : uint8_t {

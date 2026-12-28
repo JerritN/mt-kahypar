@@ -20,4 +20,17 @@ struct EdgeMetadataTraits<EdgeMetadataType::natural_edge> {
   }
 };
 
+template<>
+struct EdgeMetadataTraits<EdgeMetadataType::edge_occurrence> {
+  using Value = EdgeMetadataValue;
+
+  static constexpr Value defaultValue() noexcept {
+    return Value{.occurrence_count = 0};
+  }
+
+  static constexpr bool isDefault(const Value& value) noexcept {
+    return value.occurrence_count == defaultValue().occurrence_count;
+  }
+};
+
 } // namespace mt_kahypar::ds
