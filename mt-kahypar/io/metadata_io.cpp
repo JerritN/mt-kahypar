@@ -108,7 +108,7 @@ ds::EdgeMetadataList readEdgeMetadataImpl(
   }
 
   std::string line;
-  size_t line_number = size_t line_number = Parser::has_header ? 1 : 0;
+  size_t line_number = Parser::has_header ? 1 : 0;
 
   while (std::getline(file, line)) {
     ++line_number;

@@ -2,6 +2,7 @@
 
 #include <charconv>
 #include <istream>
+#include <string>
 
 namespace mt_kahypar::io {
 
