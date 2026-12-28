@@ -1,6 +1,8 @@
 #pragma once
 
 #include <type_traits>
+#include <cstdint>
+#include <optional>
 
 #include "mt-kahypar/parallel/stl/scalable_vector.h"
 #include "mt-kahypar/partition/context_enum_classes.h"

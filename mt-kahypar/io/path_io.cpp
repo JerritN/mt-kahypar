@@ -3,6 +3,7 @@
 #include <sstream>
 #include <fstream>
 
+#include "mt-kahypar/io/parsing.h"
 #include "mt-kahypar/utils/exception.h"
 
 namespace mt_kahypar::io {
@@ -29,11 +30,8 @@ ds::Paths readPaths(const std::string& filename) {
     while (!(line_stream >> std::ws).eof()) {
       HypernodeID node;
 
-      if (line_stream.peek() == '-' ||
-          !(line_stream >> node) ||
-          node == 0) {
-        throw InvalidInputException(
-            "Invalid vertex ID at line " + std::to_string(line_number));
+      if (!readNumber(line_stream, node) || node == 0) {
+        throw InvalidInputException("Invalid vertex ID at line " + std::to_string(line_number));
       }
 
       paths_builder.appendVertex(node - 1);

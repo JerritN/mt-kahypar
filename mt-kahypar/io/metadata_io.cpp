@@ -7,6 +7,7 @@
 #include <string>
 #include <string_view>
 
+#include "mt-kahypar/io/parsing.h"
 #include "mt-kahypar/datastructures/metadata/edge_metadata.h"
 #include "mt-kahypar/datastructures/metadata/edge_metadata_traits.h"
 #include "mt-kahypar/datastructures/hypergraph_common.h"
@@ -17,13 +18,13 @@ namespace mt_kahypar::io {
 
 namespace {
 
-static constexpr char HEADER_PREFIX = '@';
+constexpr char kHeaderPrefix = '@';
 
 struct NaturalEdgeIO {
   static constexpr EdgeMetadataType type = EdgeMetadataType::natural_edge;
   static constexpr bool has_header = false;
 
-  ds::EdgeMetadataValue parseValue(std::istream&) const {
+  ds::EdgeMetadataValue parseValue(std::istream&, const ds::EdgeMetadataInfo&) const {
     return ds::EdgeMetadataValue{.is_natural_edge = true};
   }
 
@@ -34,11 +35,15 @@ struct EdgeOccurrenceIO {
   static constexpr EdgeMetadataType type = EdgeMetadataType::edge_occurrence;
   static constexpr bool has_header = true;
 
-  ds::EdgeMetadataValue parseValue(std::istream& stream) const {
+  ds::EdgeMetadataValue parseValue(std::istream& stream, const ds::EdgeMetadataInfo& info) const {
     uint32_t occurrence_count;
-    if (!(stream >> occurrence_count)) {
+    if (!readNumber(stream, occurrence_count)) {
       throw InvalidInputException("Invalid edge occurrence value.");
     }
+    if (info.observations && occurrence_count > *info.observations) {
+      throw InvalidInputException("Occurrence count exceeds observation count.");
+    }
+
     return ds::EdgeMetadataValue{.occurrence_count = occurrence_count};
   }
 
@@ -48,10 +53,17 @@ struct EdgeOccurrenceIO {
 
   ds::EdgeMetadataInfo readInfo(std::istream& stream) const {
     ds::EdgeMetadataInfo info{};
-    uint32_t observations;
-    if (stream >> observations) {
-      info.observations = observations;
+
+    if ((stream >> std::ws).eof()) {
+      return info;
     }
+
+    uint32_t observations;
+    if (!readNumber(stream, observations)) {
+      throw InvalidInputException("Invalid observation count.");
+    }
+
+    info.observations = observations;
     return info;
   }
 
@@ -76,7 +88,7 @@ ds::EdgeMetadataList readEdgeMetadataImpl(
   metadata_list.type = Parser::type;
 
   std::string header_line;
-  if (file.peek() == HEADER_PREFIX) {
+  if (file.peek() == kHeaderPrefix) {
     std::getline(file, header_line);
   }
 
@@ -96,7 +108,7 @@ ds::EdgeMetadataList readEdgeMetadataImpl(
   }
 
   std::string line;
-  size_t line_number = 0;
+  size_t line_number = size_t line_number = Parser::has_header ? 1 : 0;
 
   while (std::getline(file, line)) {
     ++line_number;
@@ -104,9 +116,9 @@ ds::EdgeMetadataList readEdgeMetadataImpl(
     std::istringstream line_stream(line);
 
     ds::EdgeMetadataEntry entry{};
-    entry.value = parser.parseValue(line_stream);
+    entry.value = parser.parseValue(line_stream, metadata_list.info);
 
-    if (!(line_stream >> entry.u >> entry.v)) {
+    if (!readNumber(line_stream, entry.u) || !readNumber(line_stream, entry.v)) {
       throw InvalidInputException("Invalid edge metadata at line " + std::to_string(line_number));
     }
 
@@ -146,7 +158,7 @@ void writeEdgeMetadataImpl(
   }
 
   if constexpr (Writer::has_header) {
-    file << HEADER_PREFIX;
+    file << kHeaderPrefix;
     writer.writeInfo(file, metadata.info);
     file << "\n";
   }
