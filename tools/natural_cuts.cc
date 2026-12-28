@@ -25,6 +25,7 @@ int main(int argc, char* argv[]) {
     "Count natural edge detections across multiple input sets.");
 
   occurrences.add<DirectOccurrencesCommand>("direct");
+  occurrences.add<PathAwareOccurrencesCommand>("path-aware");
 
   try {
     CLI11_PARSE(app, argc, argv);

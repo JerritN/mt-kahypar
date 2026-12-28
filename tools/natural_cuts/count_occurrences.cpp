@@ -84,4 +84,41 @@ void DirectOccurrencesCommand::registerOptions(CLI::App& cmd) {
   );
 }
 
+void PathAwareOccurrencesCommand::execute() const {
+  const auto representative = resolveRepresentativeFunction(_representative);
+
+  const natural_cuts::PathMapping mapping(
+      io::readPaths(_paths_filename),
+      representative);
+
+  const auto occurrences = countOccurrences(
+      _members.filenames,
+      mapping);
+
+  writeOccurrences(
+      _output_file.filename,
+      std::move(occurrences));
+}
+
+void PathAwareOccurrencesCommand::registerOptions(CLI::App& cmd) {
+  _members.registerOptions(cmd);
+
+  _output_file.registerOptions(
+      cmd,
+      "Output file containing edge occurrence counts"
+  );
+
+  cmd.add_option(
+      "-p,--paths",
+      _paths_filename,
+      "Input file containing degree-two paths"
+  )->required()->check(CLI::ExistingFile);
+
+  cmd.add_option(
+      "-r,--representative",
+      _representative,
+      "Representative function for mapping edges of degree-two paths to a common representative (middle or minimum)"
+  )->capture_default_str();
+}
+
 }

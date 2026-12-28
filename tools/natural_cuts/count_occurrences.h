@@ -28,4 +28,22 @@ class DirectOccurrencesCommand {
   OutputFile _output_file;
 };
 
+class PathAwareOccurrencesCommand {
+ public:
+  static constexpr auto description =
+      "Count natural edge detections using "
+      "degree-two path representatives.";
+
+  void registerOptions(CLI::App& cmd);
+
+  void execute() const;
+
+ private:
+  NaturalEdgeEnsembleInput _members;
+  OutputFile _output_file;
+
+  std::string _paths_filename;
+  std::string _representative = "middle";
+};
+
 }
