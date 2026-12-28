@@ -1,6 +1,8 @@
 #include "tools/natural_cuts/count_occurrences.h"
 
-#include <ranges>
+#include <algorithm>
+#include <functional>
+#include <utility>
 
 #include "mt-kahypar/datastructures/metadata/edge_metadata.h"
 #include "mt-kahypar/partition/preprocessing/natural_cuts/consensus/edge_occurrences.h"
@@ -44,15 +46,19 @@ void writeOccurrences(
       occurrences);
 }
 
-auto resolveRepresentativeFunction(const std::string& representative) {
+natural_cuts::PathMapping::Representative resolveRepresentative(
+    const std::string& representative) {
+
   if (representative == "middle") {
     return natural_cuts::middleEdge;
-  } else if (representative == "minimum") {
-    return natural_cuts::minimumEdge;
-  } else {
-    throw InvalidInputException(
-        "Invalid representative function: " + representative);
   }
+
+  if (representative == "minimum") {
+    return natural_cuts::minimumEdge;
+  }
+
+  throw InvalidInputException(
+      "Invalid representative function: " + representative);
 }
 
 }
@@ -66,13 +72,8 @@ void NaturalEdgeEnsembleInput::registerOptions(CLI::App& cmd) {
 }
 
 void DirectOccurrencesCommand::execute() const {
-  const auto occurrences = countOccurrences(
-      _members.filenames,
-      std::identity{});
-
-  writeOccurrences(
-      _output_file.filename,
-      std::move(occurrences));
+  auto occurrences = countOccurrences(_members.filenames, std::identity{});
+  writeOccurrences(_output_file.filename, std::move(occurrences));
 }
 
 void DirectOccurrencesCommand::registerOptions(CLI::App& cmd) {
@@ -85,19 +86,14 @@ void DirectOccurrencesCommand::registerOptions(CLI::App& cmd) {
 }
 
 void PathAwareOccurrencesCommand::execute() const {
-  const auto representative = resolveRepresentativeFunction(_representative);
+  const auto representative = resolveRepresentative(_representative);
 
   const natural_cuts::PathMapping mapping(
       io::readPaths(_paths_filename),
       representative);
 
-  const auto occurrences = countOccurrences(
-      _members.filenames,
-      mapping);
-
-  writeOccurrences(
-      _output_file.filename,
-      std::move(occurrences));
+  auto occurrences = countOccurrences(_members.filenames, mapping);
+  writeOccurrences(_output_file.filename, std::move(occurrences));
 }
 
 void PathAwareOccurrencesCommand::registerOptions(CLI::App& cmd) {

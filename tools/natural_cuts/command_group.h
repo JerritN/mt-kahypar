@@ -2,6 +2,7 @@
 
 #include <string>
 #include <CLI/CLI.hpp>
+#include <memory>
 
 namespace mt_kahypar::tools {
 
