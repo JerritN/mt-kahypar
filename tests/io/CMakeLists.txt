@@ -1,5 +1,8 @@
 target_sources(mtkahypar_tests PRIVATE
         hypergraph_io_test.cc
+        metadata_io_test.cc
+        parsing_test.cc
+        path_io_test.cc
         sql_plottools_serializer_test.cc
         )
 
