@@ -8,6 +8,7 @@
 #include "tools/natural_cuts/voronoi_regions.h"
 #include "tools/natural_cuts/region_cuts.h"
 #include "tools/natural_cuts/count_occurrences.h"
+#include "tools/natural_cuts/edge_selection.h"
 
 using namespace mt_kahypar::tools;
 
@@ -19,6 +20,7 @@ int main(int argc, char* argv[]) {
   root.add<VoronoiRegionsCommand>("voronoi-regions");
   root.add<RegionCutsCommand>("region-cuts");
   root.add<DegreeTwoPathsCommand>("degree-two-paths");
+  root.add<EdgeSelectionCommand>("edge-selection");
 
   auto occurrences = root.addGroup(
     "edge-occurrences",

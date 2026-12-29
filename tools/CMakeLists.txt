@@ -78,6 +78,7 @@ add_mtkahypar_executable(
     natural_cuts/region_cuts.cpp
     natural_cuts/degree_two_paths.cpp
     natural_cuts/count_occurrences.cpp
+    natural_cuts/edge_selection.cpp
 
     ../mt-kahypar/partition/preprocessing/natural_cuts/voronoi.cpp
     ../mt-kahypar/partition/preprocessing/natural_cuts/region_cut.cpp
